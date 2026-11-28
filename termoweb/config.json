@@ -1,19 +1,54 @@
 {
   "ubicacion": { "nombre": "Zarautz", "lat": 43.2843, "lon": -2.1696, "zona_horaria": "Europe/Madrid" },
 
-  "radiadores": "todos",
+  "_rutina": "Os levantais a las 8 y os acostais a las 21:30. Entre semana no hay nadie de 9:00 a 12:30. Las horas son enteras: \"7-9\" es de 7:00 a 9:00.",
 
-  "horario": {
-    "lunes":     ["7-9", "12-21"],
-    "martes":    ["7-9", "12-21"],
-    "miercoles": ["7-9", "12-21"],
-    "jueves":    ["7-9", "12-21"],
-    "viernes":   ["7-9", "12-21"],
-    "sabado":    ["7-21"],
-    "domingo":   ["7-21"]
+  "antihielo": 7,
+
+  "estancias": {
+    "comedor": {
+      "buscar": ["comedor", "salon", "sala"],
+      "orientacion": "sur",
+      "horario": { "laborables": ["7-9", "12-21"], "fin_de_semana": ["7-21"] },
+      "confort": 20, "eco": 17
+    },
+    "cocina": {
+      "buscar": ["cocina"],
+      "orientacion": "sur",
+      "horario": { "laborables": ["7-9", "12-15", "19-21"], "fin_de_semana": ["8-15", "19-21"] },
+      "confort": 19, "eco": 16.5
+    },
+    "cuarto aitas": {
+      "buscar": ["aita", "padres", "matrimonio", "principal"],
+      "orientacion": "sur",
+      "horario": { "laborables": ["7-9", "20-22"], "fin_de_semana": ["7-10", "20-22"] },
+      "confort": 19.5, "eco": 17
+    },
+    "cuarto fede": {
+      "buscar": ["fede"],
+      "orientacion": "norte",
+      "horario": { "laborables": ["7-9", "19-22"], "fin_de_semana": ["7-10", "17-22"] },
+      "confort": 20, "eco": 17.5
+    },
+    "baño": {
+      "buscar": ["bano", "aseo"],
+      "orientacion": "interior",
+      "horario": { "laborables": ["7-9", "19-21"], "fin_de_semana": ["8-11", "19-21"] },
+      "confort": 22, "eco": 17
+    },
+    "cuarto bici": {
+      "buscar": ["bici", "rodillo", "gimnasio"],
+      "orientacion": "norte",
+      "horario": { "laborables": [], "fin_de_semana": [] },
+      "confort": 17, "eco": 15
+    }
   },
 
-  "temperaturas": { "confort": 20, "eco": 17, "antihielo": 7 },
+  "por_defecto": {
+    "orientacion": "interior",
+    "horario": { "laborables": ["7-9", "12-21"], "fin_de_semana": ["7-21"] },
+    "confort": 19.5, "eco": 17
+  },
 
   "ajuste_clima": {
     "activo": true,
@@ -29,6 +64,8 @@
       { "si_minima_menor_de": 6,  "sumar": 0.5 },
       { "si_minima_menor_de": 99, "sumar": 0 }
     ],
-    "limites": { "confort": [18, 22], "eco": [15, 18.5] }
+    "norte": { "si_sensacion_menor_de": 10, "sumar": 0.5 },
+    "sur":   { "si_sol_mayor_de": 200, "sumar": -0.5 },
+    "limites": { "confort": [16, 23], "eco": [14, 18.5] }
   }
 }

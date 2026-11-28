@@ -64,6 +64,10 @@ Solo hay radiadores en estas cuatro habitaciones. Si alguno no encaja, usa `por_
 
 ## Puesta en marcha (Windows)
 
+**Lo más fácil:** con `credenciales.json` ya creado, haz doble clic en `aplicar.py`. Te enseña los radiadores, te pregunta si envía el horario y las temperaturas, y crea la tarea diaria de las 6:00. La ventana no se cierra hasta que pulsas Intro.
+
+Paso a paso:
+
 1. Instala Python desde python.org (marca «Add python.exe to PATH»).
 2. Copia `credenciales.ejemplo.json` como `credenciales.json` y pon tu correo y tu contraseña de TermoWeb. Ese archivo no se sube nunca (`.gitignore`).
 3. Abre la carpeta, escribe `cmd` en la barra de direcciones y pulsa Intro. En la ventana negra:

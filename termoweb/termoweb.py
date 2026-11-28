@@ -78,6 +78,8 @@ class TermoWeb:
                 "Authorization": "Bearer " + self.token,
                 "Content-Type": "application/json",
                 "Accept": "application/json",
+                "User-Agent": "TermoWeb/2.5.1 (Android)",
+                "X-Requested-With": "com.casple.termoweb.v2",
             },
             method="GET" if cuerpo is None else "POST",
         )
@@ -88,7 +90,10 @@ class TermoWeb:
     def radiadores(self):
         """Devuelve [(dev_id, tipo, addr, nombre)] de todas las centrales de la cuenta."""
         lista = []
-        for dev in self._pedir("/api/v2/connected_devices").get("devs", []):
+        respuesta = self._pedir("/api/v2/devs/")
+        if isinstance(respuesta, dict):
+            respuesta = respuesta.get("devs") or respuesta.get("devices") or []
+        for dev in respuesta:
             dev_id = dev["dev_id"]
             for nodo in self._pedir(f"/api/v2/devs/{dev_id}/mgr/nodes").get("nodes", []):
                 if nodo.get("type") in ("htr", "acm"):
@@ -279,7 +284,7 @@ def orden_horario(config, prueba):
         return
     tw = conectar()
     for nombre, clave, est, (dev_id, tipo, addr, _) in plan(config, tw.radiadores()):
-        tw.cambiar(dev_id, tipo, addr, {"prog": programa_semanal(est["horario"])})
+        tw.cambiar(dev_id, tipo, addr, {"units": "C", "prog": programa_semanal(est["horario"])})
         tw.cambiar(dev_id, tipo, addr, {"mode": "auto"})
         registrar(f"horario de {clave or 'por_defecto'} enviado a {nombre} y puesto en automatico")
 

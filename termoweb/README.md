@@ -20,19 +20,20 @@ Unos 60 m². En una casa así de pequeña el calor pasa de una habitación a otr
 
 ## Horario y temperaturas
 
-Os levantáis a las 8:00, os acostáis a las 21:30 y entre semana no hay nadie de 9:00 a 12:30. Cada radiador empieza a calentar una hora antes de que se use la habitación.
+Os levantáis a las 8:00, os acostáis a las 21:30 y entre semana no hay nadie de 9:00 a 12:30. Hacéis vida en el comedor, el cuarto de Fede y la cocina: esas tres están en confort todo el tiempo que estáis en casa. El cuarto de los aitas, el baño y el cuarto bici solo calientan cuando se usan. Cada radiador empieza a calentar una hora antes de que se use la habitación.
 
 | Habitación | Orientación | Confort entre semana | Confort fin de semana | Confort | Eco |
 |---|---|---|---|---|---|
 | Comedor | sur | 7–9 y 12–21 | 7–21 | 20 °C | 17 °C |
-| Cocina | sur | 7–9, 12–15 y 19–21 | 8–15 y 19–21 | 19 °C | 16,5 °C |
-| Cuarto aitas | sur | 7–9 y 20–22 | 7–10 y 20–22 | 19,5 °C | 17 °C |
-| Cuarto Fede | norte | 7–9 y 19–22 | 7–10 y 17–22 | 20 °C | 17,5 °C |
+| Cocina | sur | 7–9 y 12–21 | 7–21 | 19,5 °C | 17 °C |
+| Cuarto aitas | sur | 7–9 y 20–22 | 7–10 y 20–22 | 19 °C | 16,5 °C |
+| Cuarto Fede | norte | 7–9 y 12–22 | 7–22 | 20 °C | 17,5 °C |
 | Baño | interior | 7–9 y 19–21 | 8–11 y 19–21 | 22 °C | 17 °C |
 | Cuarto bici | norte | siempre eco | siempre eco | — | 15 °C |
 
-- **Dormitorios**: de noche, en eco (17–17,5 °C), que es la temperatura recomendada para dormir. El de Fede da al norte y no le entra sol, así que va medio grado por encima.
-- **Cocina**: algo más baja, porque al cocinar se calienta sola.
+- **Cuarto Fede**: se usa durante el día y también es dormitorio. De noche pasa a eco (17,5 °C). Da al norte y no le entra sol, así que va medio grado por encima.
+- **Cuarto aitas**: solo para dormir y vestirse, un poco más fresco (19 °C / 16,5 °C).
+- **Cocina**: medio grado por debajo del comedor, porque al cocinar se calienta sola.
 - **Baño**: 22 °C a las horas de ducha.
 - **Cuarto bici**: fresco, mejor para entrenar en el rodillo. No baja de 15 °C para que no salgan humedades.
 - **Antihielo**: 7 °C en todos.
@@ -60,7 +61,7 @@ Por su nombre en la app de TermoWeb. Si el nombre contiene la palabra, va a esa 
 | Baño | baño, aseo |
 | Cuarto bici | bici, rodillo, gimnasio |
 
-Un radiador que no encaja (por ejemplo «Pasillo») usa `por_defecto`. Si en la app tienen otros nombres, cámbialos en la app o añade la palabra en `buscar`, en `config.json`. `python termoweb.py ver` muestra a qué habitación va cada uno.
+Solo hay radiadores en estas seis habitaciones. Si alguno no encaja, usa `por_defecto` y `ver` lo marca como «SIN ESTANCIA». Si en la app tienen otros nombres, cámbialos en la app o añade la palabra en `buscar`, en `config.json`. `python termoweb.py ver` muestra a qué habitación va cada uno.
 
 ## Puesta en marcha (Windows)
 

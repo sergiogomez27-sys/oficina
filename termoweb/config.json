@@ -1,7 +1,7 @@
 {
   "ubicacion": { "nombre": "Zarautz", "lat": 43.2843, "lon": -2.1696, "zona_horaria": "Europe/Madrid" },
 
-  "_vida": "Haceis vida en el comedor, el cuarto de Fede y la cocina. Los demas radiadores (cuarto aitas, baño y cuarto bici) solo calientan cuando se usan.",
+  "_vida": "Hay 4 radiadores: comedor, cuarto de Fede y Gael, cuarto aitas y cuarto bici. Haceis vida en el comedor y en el cuarto de Fede y Gael. El cuarto aitas solo calienta para dormir y vestirse, y el cuarto bici siempre esta fresco.",
 
   "_rutina": "Os levantais a las 8 y os acostais a las 21:30. Entre semana no hay nadie de 9:00 a 12:30. Las horas son enteras: \"7-9\" es de 7:00 a 9:00.",
 
@@ -14,29 +14,17 @@
       "horario": { "laborables": ["7-9", "12-21"], "fin_de_semana": ["7-21"] },
       "confort": 20, "eco": 17
     },
-    "cocina": {
-      "buscar": ["cocina"],
-      "orientacion": "sur",
-      "horario": { "laborables": ["7-9", "12-21"], "fin_de_semana": ["7-21"] },
-      "confort": 19.5, "eco": 17
-    },
     "cuarto aitas": {
       "buscar": ["aita", "padres", "matrimonio", "principal"],
       "orientacion": "sur",
       "horario": { "laborables": ["7-9", "20-22"], "fin_de_semana": ["7-10", "20-22"] },
       "confort": 19, "eco": 16.5
     },
-    "cuarto fede": {
-      "buscar": ["fede"],
+    "cuarto fede y gael": {
+      "buscar": ["fede", "gael", "niños", "chicos", "crios"],
       "orientacion": "norte",
       "horario": { "laborables": ["7-9", "12-22"], "fin_de_semana": ["7-22"] },
       "confort": 20, "eco": 17.5
-    },
-    "baño": {
-      "buscar": ["bano", "aseo"],
-      "orientacion": "interior",
-      "horario": { "laborables": ["7-9", "19-21"], "fin_de_semana": ["8-11", "19-21"] },
-      "confort": 22, "eco": 17
     },
     "cuarto bici": {
       "buscar": ["bici", "rodillo", "gimnasio"],

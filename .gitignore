@@ -10,3 +10,4 @@ node_modules/
 # Datos de acceso a TermoWeb: nunca se suben
 termoweb/credenciales.json
 termoweb/registro.txt
+termoweb/__pycache__/

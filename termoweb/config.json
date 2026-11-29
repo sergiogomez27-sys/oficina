@@ -12,32 +12,32 @@
       "buscar": ["comedor", "salon", "sala"],
       "orientacion": "sur",
       "horario": { "laborables": ["7-9", "12-21"], "fin_de_semana": ["7-21"] },
-      "confort": 20, "eco": 17
+      "confort": 20.5, "eco": 17.5
     },
     "cuarto aitas": {
       "buscar": ["aita", "padres", "matrimonio", "principal"],
       "orientacion": "sur",
       "horario": { "laborables": ["7-9", "20-22"], "fin_de_semana": ["7-10", "20-22"] },
-      "confort": 19, "eco": 16.5
+      "confort": 19.5, "eco": 17
     },
     "cuarto fede y gael": {
       "buscar": ["fede", "gael", "niños", "chicos", "crios"],
       "orientacion": "norte",
       "horario": { "laborables": ["7-9", "12-22"], "fin_de_semana": ["7-22"] },
-      "confort": 20, "eco": 17.5
+      "confort": 20.5, "eco": 18
     },
     "cuarto bici": {
       "buscar": ["bici", "rodillo", "gimnasio"],
       "orientacion": "norte",
       "horario": { "laborables": [], "fin_de_semana": [] },
-      "confort": 17, "eco": 15
+      "confort": 17.5, "eco": 15.5
     }
   },
 
   "por_defecto": {
     "orientacion": "interior",
     "horario": { "laborables": ["7-9", "12-21"], "fin_de_semana": ["7-21"] },
-    "confort": 19.5, "eco": 17
+    "confort": 20, "eco": 17.5
   },
 
   "ajuste_clima": {
@@ -56,6 +56,6 @@
     ],
     "norte": { "si_sensacion_menor_de": 10, "sumar": 0.5 },
     "sur":   { "si_sol_mayor_de": 200, "sumar": -0.5 },
-    "limites": { "confort": [16, 23], "eco": [14, 18.5] }
+    "limites": { "confort": [16, 23], "eco": [14, 19] }
   }
 }

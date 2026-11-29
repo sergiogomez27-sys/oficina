@@ -28,15 +28,15 @@ Os levantáis a las 8:00, os acostáis a las 21:30 y entre semana no hay nadie d
 
 | Habitación | Orientación | Confort entre semana | Confort fin de semana | Confort | Eco |
 |---|---|---|---|---|---|
-| Comedor | sur | 7–9 y 12–21 | 7–21 | 20 °C | 17 °C |
-| Cuarto aitas | sur | 7–9 y 20–22 | 7–10 y 20–22 | 19 °C | 16,5 °C |
-| Cuarto Fede y Gael | norte | 7–9 y 12–22 | 7–22 | 20 °C | 17,5 °C |
-| Cuarto bici | norte | siempre eco | siempre eco | — | 15 °C |
+| Comedor | sur | 7–9 y 12–21 | 7–21 | 20,5 °C | 17,5 °C |
+| Cuarto aitas | sur | 7–9 y 20–22 | 7–10 y 20–22 | 19,5 °C | 17 °C |
+| Cuarto Fede y Gael | norte | 7–9 y 12–22 | 7–22 | 20,5 °C | 18 °C |
+| Cuarto bici | norte | siempre eco | siempre eco | — | 15,5 °C |
 
-- **Cuarto de Fede y Gael**: se usa durante el día y también es dormitorio. De noche pasa a eco (17,5 °C). Da al norte y no le entra sol, así que va medio grado por encima.
-- **Cuarto aitas**: solo para dormir y vestirse, un poco más fresco (19 °C / 16,5 °C).
+- **Cuarto de Fede y Gael**: se usa durante el día y también es dormitorio. De noche pasa a eco (18 °C). Da al norte y no le entra sol, así que va medio grado por encima.
+- **Cuarto aitas**: solo para dormir y vestirse, un poco más fresco (19,5 °C / 17 °C).
 - **Cocina y baño**: no tienen radiador. La cocina coge calor del comedor; el baño, de los dos dormitorios de al lado.
-- **Cuarto bici**: fresco, mejor para entrenar en el rodillo. No baja de 15 °C para que no salgan humedades.
+- **Cuarto bici**: fresco, mejor para entrenar en el rodillo. No baja de 15,5 °C para que no salgan humedades.
 - **Antihielo**: 7 °C en todos.
 
 ## Ajuste diario según el tiempo
@@ -47,7 +47,7 @@ Cada mañana, con la previsión de cada habitación en sus horas de uso:
 - **Eco**: +1 °C si la noche baja de 2 °C y +0,5 si baja de 6.
 - **Habitaciones al norte**: +0,5 °C más cuando la sensación baja de 10 °C.
 - **Habitaciones al sur**: −0,5 °C en confort los días de sol (más de 200 W/m² de media entre las 10 y las 17), porque el sol ya las calienta.
-- Límites: el confort queda siempre entre 16 y 23 °C, y el eco entre 14 y 18,5 °C, siempre al menos 1 °C por debajo del confort.
+- Límites: el confort queda siempre entre 16 y 23 °C, y el eco entre 14 y 19 °C, siempre al menos 1 °C por debajo del confort.
 
 ## Cómo se reconoce cada radiador
 

@@ -66,6 +66,27 @@ Para activarlo:
 
 Para que la corrección funcione, la tarea se repite **cada hora** (a y 5). `aplicar.py` la crea así y usa `pythonw`, así que no se abre ninguna ventana. Solo envía algo a TermoWeb cuando cambia una temperatura.
 
+## Registro de incidencias y cambios
+
+Cada hora, el programa apunta lo que pasa en dos archivos de la carpeta:
+
+- **`registro.html`**: ábrelo con doble clic (o `python termoweb.py registro`). Arriba se ve **cómo está cada radiador ahora**: modo, temperatura de su habitación según el sensor, lo que mide el radiador y lo que le toca. Debajo, los sucesos de los últimos 30 días, día a día, con la hora y el radiador, y con colores: rojo para incidencias, naranja para avisos, verde cuando se arregla y azul para cambios de temperatura. La página se recarga sola cada 10 minutos.
+- **`eventos.csv`**: el mismo registro completo, para abrirlo con Excel u Oficina.
+
+Qué se apunta (solo cuando cambia algo, no cada hora):
+
+| Suceso | Cuándo |
+|---|---|
+| Cambio de temperatura | se envían nuevas temperaturas de confort o eco, con el motivo (tiempo o sensor) |
+| Apagado / Encendido de nuevo | alguien apaga el radiador o vuelve a funcionar |
+| Cambiado a mano / Vuelve al programa | se cambia la temperatura en el radiador o en la app, y cuando vuelve al horario |
+| Sin conexión / Conectado de nuevo | la centralita deja de encontrar el radiador (sin corriente, fuera de alcance…) |
+| Habitación fría / Demasiado calor / Temperatura normal | el sensor marca 1 °C por debajo del confort tras 2 horas en confort, o 1,5 °C por encima |
+| Error / Conexión recuperada | no hay internet o TermoWeb no responde |
+| Sensor sin datos | los sensores SwitchBot no responden |
+
+`registro.txt` sigue existiendo con el detalle técnico.
+
 ## Cómo se reconoce cada radiador
 
 Por su nombre en la app de TermoWeb. Si el nombre contiene la palabra, va a esa habitación (da igual mayúsculas o tildes):

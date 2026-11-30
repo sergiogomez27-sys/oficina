@@ -10,12 +10,14 @@
   "estancias": {
     "comedor": {
       "buscar": ["comedor", "salon", "sala"],
+      "sensor": "termometro",
       "orientacion": "sur",
       "horario": { "laborables": ["7-9", "12-21"], "fin_de_semana": ["7-21"] },
       "confort": 20.5, "eco": 17.5
     },
     "cuarto aitas": {
       "buscar": ["aita", "padres", "matrimonio", "principal"],
+      "sensor": "Sensor temperatura",
       "orientacion": "sur",
       "horario": { "laborables": ["7-9", "20-22"], "fin_de_semana": ["7-10", "20-22"] },
       "confort": 19.5, "eco": 17
@@ -38,6 +40,11 @@
     "orientacion": "interior",
     "horario": { "laborables": ["7-9", "12-21"], "fin_de_semana": ["7-21"] },
     "confort": 20, "eco": 17.5
+  },
+
+  "sensores": {
+    "_nota": "Sensores SwitchBot (switchbot.json). Cada estancia usa el sensor de su campo \"sensor\" o el que lleve su nombre. Si la habitacion se queda 0,3 °C o mas por debajo o por encima del confort, su radiador se corrige medio grado cada hora, hasta este maximo.",
+    "correccion_maxima": 2.0
   },
 
   "ajuste_clima": {

@@ -11,3 +11,5 @@ node_modules/
 termoweb/credenciales.json
 termoweb/registro.txt
 termoweb/__pycache__/
+termoweb/switchbot.json
+termoweb/estado.json

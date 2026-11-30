@@ -49,6 +49,23 @@ Cada mañana, con la previsión de cada habitación en sus horas de uso:
 - **Habitaciones al sur**: −0,5 °C en confort los días de sol (más de 200 W/m² de media entre las 10 y las 17), porque el sol ya las calienta.
 - Límites: el confort queda siempre entre 16 y 23 °C, y el eco entre 14 y 19 °C, siempre al menos 1 °C por debajo del confort.
 
+## Sensores SwitchBot (temperatura real)
+
+El radiador mide la temperatura cerca de sí mismo, donde suele hacer más calor que en el resto de la habitación. Con los sensores SwitchBot el programa ve la temperatura real y corrige cada radiador:
+
+- Solo corrige cuando la habitación lleva **2 horas en confort**, para dar tiempo a que se caliente.
+- Si el sensor marca 0,3 °C o más **por debajo** del confort, sube ese radiador medio grado; si marca 0,3 °C o más **por encima**, lo baja medio grado.
+- Como mucho un cambio **cada 2 horas** por habitación, y nunca más de **2 °C** en total (`correccion_maxima`). La corrección se aplica también al eco y se guarda en `estado.json`.
+- Sensores: `termometro` (salón), `Sensor temperatura` (cuarto aitas) y, en el cuarto de Fede y Gael, el que lleve «Fede» o «Gael» en el nombre. Se cambian en el campo `sensor` de cada habitación, en `config.json`.
+
+Para activarlo:
+1. En la app SwitchBot, ve a **Perfil › Ajustes › Información de la app** (o «Acerca de»), toca **10 veces** sobre la versión y entra en **Opciones de desarrollador**. Ahí están el **token** y la **clave secreta**.
+2. Copia `switchbot.ejemplo.json` como `switchbot.json` y pégalos. Ese archivo no se sube nunca (`.gitignore`).
+3. En cada sensor, en la app SwitchBot, activa **Servicio en la nube** (Ajustes del dispositivo).
+4. `python termoweb.py sensores` muestra cada sensor, su temperatura y a qué habitación va.
+
+Para que la corrección funcione, la tarea se repite **cada hora** (a y 5). `aplicar.py` la crea así y usa `pythonw`, así que no se abre ninguna ventana. Solo envía algo a TermoWeb cuando cambia una temperatura.
+
 ## Cómo se reconoce cada radiador
 
 Por su nombre en la app de TermoWeb. Si el nombre contiene la palabra, va a esa habitación (da igual mayúsculas o tildes):
@@ -64,7 +81,7 @@ Solo hay radiadores en estas cuatro habitaciones. Si alguno no encaja, usa `por_
 
 ## Puesta en marcha (Windows)
 
-**Lo más fácil:** con `credenciales.json` ya creado, haz doble clic en `aplicar.py`. Te enseña los radiadores, te pregunta si envía el horario y las temperaturas, y crea la tarea diaria de las 6:00. La ventana no se cierra hasta que pulsas Intro.
+**Lo más fácil:** con `credenciales.json` ya creado, haz doble clic en `aplicar.py`. Te enseña los radiadores, te pregunta si envía el horario y las temperaturas, y crea la tarea que lo repite cada hora. La ventana no se cierra hasta que pulsas Intro.
 
 Paso a paso:
 
@@ -74,9 +91,9 @@ Paso a paso:
    - `python termoweb.py ver`: comprueba que cada radiador va a su habitación y que el horario se lee igual que en la app.
    - `python termoweb.py horario`: envía el horario de cada habitación y pone los radiadores en automático.
    - `python termoweb.py ajustar`: pone las temperaturas de hoy.
-4. Tarea diaria a las 6:00, en la misma ventana:
+4. Tarea cada hora (si no usas `aplicar.py`), en la misma ventana:
    ```
-   schtasks /Create /F /SC DAILY /ST 06:00 /TN "TermoWeb ajustar" /TR "python \"%CD%\termoweb.py\" ajustar"
+   schtasks /Create /F /SC HOURLY /MO 1 /ST 00:05 /TN "TermoWeb ajustar" /TR "pythonw \"%CD%\termoweb.py\" ajustar"
    ```
 
 `python termoweb.py tiempo` muestra las temperaturas de hoy de cada habitación sin cambiar nada, y con `--prueba` cualquier orden solo muestra lo que haría. Lo que se cambia queda anotado en `registro.txt`.

@@ -8,6 +8,10 @@ Uso:
     python termoweb.py horario [--prueba]  envia a cada radiador el horario de su estancia y lo pone en automatico
     python termoweb.py ajustar [--prueba]  calcula las temperaturas de hoy con la prevision y las envia
     python termoweb.py tiempo              muestra las temperaturas de hoy de cada estancia sin cambiar nada
+    python termoweb.py sensores            muestra los sensores SwitchBot y a que estancia va cada uno
+
+Si existe switchbot.json, "ajustar" lee tambien la temperatura real de cada habitacion y corrige
+su radiador poco a poco (medio grado cada vez, como mucho 2 °C). Conviene ejecutarlo cada hora.
 
 Con --prueba no se cambia nada: solo se muestra lo que se enviaria.
 Solo usa la biblioteca estandar de Python (no hace falta instalar nada).
@@ -15,7 +19,11 @@ Solo usa la biblioteca estandar de Python (no hace falta instalar nada).
 
 import base64
 import datetime as dt
+import hashlib
+import hmac
 import json
+import time
+import uuid
 import sys
 import urllib.error
 import urllib.parse
@@ -289,23 +297,185 @@ def orden_horario(config, prueba):
         registrar(f"horario de {clave or 'por_defecto'} enviado a {nombre} y puesto en automatico")
 
 
+# ---------------------------------------------------------------- SwitchBot
+
+SWITCHBOT = "https://api.switch-bot.com/v1.1"
+
+
+class SwitchBot:
+    def __init__(self, token, secreto):
+        self.token, self.secreto = token, secreto
+
+    def _pedir(self, ruta):
+        t = str(int(time.time() * 1000))
+        nonce = str(uuid.uuid4())
+        firma = base64.b64encode(hmac.new(self.secreto.encode(), (self.token + t + nonce).encode(),
+                                          hashlib.sha256).digest()).decode()
+        peticion = urllib.request.Request(SWITCHBOT + ruta, headers={
+            "Authorization": self.token, "sign": firma, "t": t, "nonce": nonce,
+            "Content-Type": "application/json; charset=utf8",
+        })
+        with urllib.request.urlopen(peticion, timeout=20) as r:
+            datos = json.load(r)
+        if datos.get("statusCode") != 100:
+            raise RuntimeError(f"SwitchBot: {datos.get('message')} ({datos.get('statusCode')})")
+        return datos.get("body", {})
+
+    def sensores(self):
+        """Devuelve [(nombre, temperatura, humedad)] de los sensores con temperatura."""
+        lista = []
+        for d in self._pedir("/devices").get("deviceList", []):
+            tipo = d.get("deviceType", "")
+            if "Meter" in tipo or "IOSensor" in tipo or tipo.startswith("Hub 2"):
+                estado = self._pedir(f"/devices/{d['deviceId']}/status")
+                if "temperature" in estado:
+                    lista.append((d.get("deviceName", d["deviceId"]).strip(),
+                                  float(estado["temperature"]), estado.get("humidity")))
+        return lista
+
+
+def conectar_switchbot():
+    try:
+        cred = leer_json("switchbot.json")
+    except FileNotFoundError:
+        return None
+    return SwitchBot(cred["token"], cred["secreto"])
+
+
+def sensor_de(clave, estancia, sensores):
+    """El sensor de una estancia: el indicado en "sensor" o el que lleva su nombre."""
+    if not clave:
+        return None
+    nombre = estancia.get("sensor")
+    for s in sensores:
+        if nombre and sin_acentos(s[0]) == sin_acentos(nombre):
+            return s
+    palabras = [clave] + estancia.get("buscar", [])
+    for s in sensores:
+        if any(sin_acentos(p) in sin_acentos(s[0]) for p in palabras):
+            return s
+    return None
+
+
+def leer_sensores(config):
+    sb = conectar_switchbot()
+    if not sb:
+        return None
+    try:
+        return sb.sensores()
+    except Exception as e:  # sin sensores se sigue funcionando como antes
+        registrar(f"no se pudieron leer los sensores SwitchBot ({e}); sin correccion esta vez")
+        return None
+
+
+def horas_seguidas_en_confort(prog, ahora):
+    """Cuantas horas lleva la estancia en confort hasta la hora actual incluida."""
+    i = ahora.weekday() * 24 + ahora.hour
+    n = 0
+    while n < 168 and prog[(i - n) % 168] == CONFORT:
+        n += 1
+    return n
+
+
+def corregir(clave, est, confort, sensores, estado, ahora, config):
+    """Ajusta la correccion de la estancia con su sensor. Devuelve (correccion, nota)."""
+    corr = estado.get(clave or "", 0.0)
+    if sensores is None:
+        return corr, ""
+    s = sensor_de(clave, est, sensores)
+    if not s:
+        return corr, ""
+    real = s[1]
+    nota = f"sensor {real:.1f} °C"
+    prog = programa_semanal(est["horario"])
+    # Solo se aprende cuando la habitacion lleva 2 horas en confort y le ha dado tiempo a calentarse
+    # y como mucho un cambio cada 2 horas: los radiadores tardan en notar el cambio.
+    ultimos = estado.setdefault("_ultimo_cambio", {})
+    ultimo = ultimos.get(clave)
+    reposo = ultimo and (ahora - dt.datetime.fromisoformat(ultimo)) < dt.timedelta(hours=2)
+    if horas_seguidas_en_confort(prog, ahora) >= 2 and not reposo:
+        lim = config.get("sensores", {}).get("correccion_maxima", 2.0)
+        antes = corr
+        error = confort - real
+        if error >= 0.3:
+            corr = min(corr + 0.5, lim)
+        elif error <= -0.3:
+            corr = max(corr - 0.5, -lim)
+        if corr != antes:
+            ultimos[clave] = ahora.isoformat(timespec="minutes")
+            nota += f" (quiere {confort} °C): correccion {antes:+.1f} -> {corr:+.1f}"
+    estado[clave] = corr
+    return corr, nota
+
+
+def orden_sensores(config):
+    sb = conectar_switchbot()
+    if not sb:
+        sys.exit("Falta switchbot.json. Copia switchbot.ejemplo.json como switchbot.json y pon tu token y clave.")
+    sensores = sb.sensores()
+    if not sensores:
+        print("SwitchBot no devuelve sensores de temperatura. Revisa que tengan activado el servicio en la nube.")
+    for s in sensores:
+        estancia = next((c for c, e in config["estancias"].items() if sensor_de(c, e, [s])), None)
+        print(f"  {s[0]:<24} {s[1]:>5.1f} °C  {s[2] or '-':>3} %   -> {estancia or 'SIN ESTANCIA'}")
+    estado = {k: v for k, v in leer_estado().items() if not k.startswith("_")}
+    if estado:
+        print("\nCorreccion actual de cada radiador:", ", ".join(f"{k} {v:+.1f}" for k, v in estado.items()))
+
+
+def leer_estado():
+    try:
+        return leer_json("estado.json")
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def guardar_estado(estado):
+    with open(CARPETA / "estado.json", "w", encoding="utf-8") as f:
+        json.dump(estado, f, ensure_ascii=False, indent=1)
+
+
 def orden_ajustar(config, prueba):
-    hoy = dt.date.today()
+    ahora = dt.datetime.now()
+    hoy = ahora.date()
     datos = leer_prevision(config)
+    sensores = leer_sensores(config)
+    estado = leer_estado()
     antihielo = config.get("antihielo", 7)
+    lim = config.get("ajuste_clima", {}).get("limites", {})
+    lc, le = lim.get("confort", [0, 99]), lim.get("eco", [0, 99])
+
+    def calcular(clave, est):
+        c, e, nota = temperaturas_de_hoy(est, config, datos, hoy)
+        corr, nota_s = corregir(clave, est, c, sensores, estado, ahora, config)
+        if corr:
+            c = min(max(c + corr, lc[0]), lc[1] + 1)
+            e = min(max(e + corr, le[0]), le[1], c - 1)
+        if corr and "->" not in nota_s:
+            nota_s += f", correccion {corr:+.1f}"
+        return c, e, ", ".join(x for x in (nota, nota_s) if x)
+
     if prueba:
-        print(f"{config['ubicacion']['nombre']}, {hoy:%d/%m/%Y}")
-        for nombre, _, est in plan(config):
-            c, e, nota = temperaturas_de_hoy(est, config, datos, hoy)
-            print(f"  {nombre:<14} confort {c:>4} °C   eco {e:>4} °C   ({nota})")
+        print(f"{config['ubicacion']['nombre']}, {ahora:%d/%m/%Y %H:%M}")
+        for nombre, clave, est in plan(config):
+            c, e, nota = calcular(clave, est)
+            print(f"  {nombre:<20} confort {c:>4} °C   eco {e:>4} °C   ({nota})")
         print("--prueba: no se ha cambiado nada.")
         return
     tw = conectar()
+    enviado = estado.pop("_enviado", {})
+    forzar = "--siempre" in sys.argv
     for nombre, clave, est, (dev_id, tipo, addr, _) in plan(config, tw.radiadores()):
-        c, e, nota = temperaturas_de_hoy(est, config, datos, hoy)
+        c, e, nota = calcular(clave, est)
         ptemp = [f"{antihielo:.1f}", f"{e:.1f}", f"{c:.1f}"]
+        clave_envio = f"{dev_id}/{addr}"
+        if not forzar and enviado.get(clave_envio) == ptemp:
+            continue  # sin cambios desde la ultima vez
         tw.cambiar(dev_id, tipo, addr, {"ptemp": ptemp, "units": "C"})
+        enviado[clave_envio] = ptemp
         registrar(f"{nombre} ({clave or 'por_defecto'}): confort {c}, eco {e}  ({nota})")
+    estado["_enviado"] = enviado
+    guardar_estado(estado)
 
 
 def main():
@@ -322,6 +492,8 @@ def main():
             orden_ajustar(config, prueba)
         elif orden == "tiempo":
             orden_ajustar(config, prueba=True)
+        elif orden == "sensores":
+            orden_sensores(config)
         else:
             print(__doc__)
     except urllib.error.HTTPError as e:

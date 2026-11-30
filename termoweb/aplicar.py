@@ -64,7 +64,7 @@ def main():
     t.orden_ajustar(config, prueba=False)
     print("\n=== 4. Tarea cada hora ===")
     crear_tarea()
-    print("\nListo. Lo que se ha cambiado queda anotado en registro.txt.")
+    print("\nListo. Incidencias y cambios: abre registro.html (doble clic) o eventos.csv (Excel).")
 
 
 if __name__ == "__main__":

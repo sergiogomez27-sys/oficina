@@ -13,3 +13,5 @@ termoweb/registro.txt
 termoweb/__pycache__/
 termoweb/switchbot.json
 termoweb/estado.json
+termoweb/eventos.csv
+termoweb/registro.html

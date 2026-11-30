@@ -9,6 +9,7 @@ Uso:
     python termoweb.py ajustar [--prueba]  calcula las temperaturas de hoy con la prevision y las envia
     python termoweb.py tiempo              muestra las temperaturas de hoy de cada estancia sin cambiar nada
     python termoweb.py sensores            muestra los sensores SwitchBot y a que estancia va cada uno
+    python termoweb.py registro            abre registro.html: incidencias y cambios de temperatura
 
 Si existe switchbot.json, "ajustar" lee tambien la temperatura real de cada habitacion y corrige
 su radiador poco a poco (medio grado cada vez, como mucho 2 °C). Conviene ejecutarlo cada hora.
@@ -29,6 +30,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+import diario
 
 CARPETA = Path(__file__).resolve().parent
 SERVIDOR = "https://control.termoweb.net"
@@ -98,6 +101,7 @@ class TermoWeb:
     def radiadores(self):
         """Devuelve [(dev_id, tipo, addr, nombre)] de todas las centrales de la cuenta."""
         lista = []
+        self.perdidos = set()
         respuesta = self._pedir("/api/v2/devs/")
         if isinstance(respuesta, dict):
             respuesta = respuesta.get("devs") or respuesta.get("devices") or []
@@ -107,6 +111,8 @@ class TermoWeb:
                 if nodo.get("type") in ("htr", "acm"):
                     nombre = nodo.get("name") or f"{nodo['type']} {nodo['addr']}"
                     lista.append((dev_id, nodo["type"], nodo["addr"], nombre.strip()))
+                    if nodo.get("lost"):
+                        self.perdidos.add((dev_id, nodo["addr"]))
         return lista
 
     def ajustes(self, dev_id, tipo, addr):
@@ -295,6 +301,8 @@ def orden_horario(config, prueba):
         tw.cambiar(dev_id, tipo, addr, {"units": "C", "prog": programa_semanal(est["horario"])})
         tw.cambiar(dev_id, tipo, addr, {"mode": "auto"})
         registrar(f"horario de {clave or 'por_defecto'} enviado a {nombre} y puesto en automatico")
+        diario.anotar("Horario enviado", nombre, f"horario de {clave or 'por_defecto'}, modo automático")
+    diario.generar_pagina(leer_estado().get("_ahora"))
 
 
 # ---------------------------------------------------------------- SwitchBot
@@ -445,8 +453,11 @@ def orden_ajustar(config, prueba):
     lim = config.get("ajuste_clima", {}).get("limites", {})
     lc, le = lim.get("confort", [0, 99]), lim.get("eco", [0, 99])
 
+    base = {}  # confort de cada estancia antes de la correccion del sensor
+
     def calcular(clave, est):
         c, e, nota = temperaturas_de_hoy(est, config, datos, hoy)
+        base[clave] = c
         corr, nota_s = corregir(clave, est, c, sensores, estado, ahora, config)
         if corr:
             c = min(max(c + corr, lc[0]), lc[1] + 1)
@@ -464,18 +475,108 @@ def orden_ajustar(config, prueba):
         return
     tw = conectar()
     enviado = estado.pop("_enviado", {})
+    modos = estado.setdefault("_modo", {})
+    avisos = estado.setdefault("_aviso", {})
     forzar = "--siempre" in sys.argv
+    if sensores is None and conectar_switchbot():
+        if not estado.get("_sin_sensores"):
+            diario.anotar("Sensor sin datos", "Sensores SwitchBot", "no responden; se sigue sin corrección", ahora)
+        estado["_sin_sensores"] = True
+    elif estado.pop("_sin_sensores", None):
+        diario.anotar("Conexión recuperada", "Sensores SwitchBot", "vuelven a responder", ahora)
+    ahora_estado = []
     for nombre, clave, est, (dev_id, tipo, addr, _) in plan(config, tw.radiadores()):
         c, e, nota = calcular(clave, est)
         ptemp = [f"{antihielo:.1f}", f"{e:.1f}", f"{c:.1f}"]
         clave_envio = f"{dev_id}/{addr}"
+        try:
+            a = tw.ajustes(dev_id, tipo, addr)
+        except urllib.error.URLError:
+            a = {}
+        vigilar(nombre, clave, est, a, (dev_id, addr) in tw.perdidos, base[clave], sensores, modos, avisos, ahora)
+
+        prog = a.get("prog") if len(a.get("prog") or []) == 168 else programa_semanal(est["horario"])
+        toca = {CONFORT: "confort", ECO: "eco", ANTIHIELO: "antihielo"}.get(
+            prog[ahora.weekday() * 24 + ahora.hour], "—")
+        s = sensor_de(clave, est, sensores or [])
+        ahora_estado.append({
+            "radiador": nombre, "modo": a.get("mode"), "perdido": (dev_id, addr) in tw.perdidos,
+            "toca": toca, "objetivo": c if toca == "confort" else e if toca == "eco" else antihielo,
+            "sensor": s[1] if s else None, "radiador_mide": a.get("mtemp"), "confort": c, "eco": e,
+        })
+
         if not forzar and enviado.get(clave_envio) == ptemp:
             continue  # sin cambios desde la ultima vez
         tw.cambiar(dev_id, tipo, addr, {"ptemp": ptemp, "units": "C"})
+        antes = a.get("ptemp") or enviado.get(clave_envio)
         enviado[clave_envio] = ptemp
         registrar(f"{nombre} ({clave or 'por_defecto'}): confort {c}, eco {e}  ({nota})")
+        if antes and len(antes) == 3 and [float(x) for x in antes] != [float(x) for x in ptemp]:
+            diario.anotar("Cambio de temperatura", nombre,
+                          f"confort {coma(antes[2])} → {coma(c)} °C, eco {coma(antes[1])} → {coma(e)} °C"
+                          f" · {legible(nota)}",
+                          ahora)
     estado["_enviado"] = enviado
+    estado["_ahora"] = ahora_estado
     guardar_estado(estado)
+    diario.generar_pagina(ahora_estado, ahora)
+
+
+def legible(nota):
+    """Nota tecnica -> texto para el diario."""
+    import re
+    for a, b in (("temperaturas base", "sin ajuste por el tiempo"), ("sensacion", "sensación"),
+                 ("minima noche", "mínima esta noche"), ("correccion", "corrección"), (" -> ", " → "),
+                 ("norte y frio", "norte y frío"), ("sur con sol", "al sur y con sol")):
+        nota = nota.replace(a, b)
+    return re.sub(r"(\d)\.(\d)", r"\1,\2", nota)
+
+
+def coma(x):
+    return f"{float(x):.1f}".replace(".", ",")
+
+
+def vigilar(nombre, clave, est, a, perdido, confort, sensores, modos, avisos, ahora):
+    """Anota en el diario cuando un radiador cambia de estado (solo el cambio, no cada hora)."""
+    k = nombre
+    antes = modos.get(k)
+    ahora_m = "perdido" if perdido else a.get("mode")
+    if ahora_m and ahora_m != antes:
+        if ahora_m == "perdido":
+            diario.anotar("Sin conexión", nombre, "la centralita no lo encuentra (¿sin corriente o fuera de alcance?)", ahora)
+        elif ahora_m == "off":
+            diario.anotar("Apagado", nombre, "el radiador está apagado", ahora)
+        elif ahora_m in ("manual", "modified_auto"):
+            diario.anotar("Cambiado a mano", nombre,
+                          f"modo {'manual' if ahora_m == 'manual' else 'automático cambiado a mano'}"
+                          f", {coma(a.get('stemp') or 0)} °C", ahora)
+        elif ahora_m == "auto" and antes:
+            tipo = {"perdido": "Conectado de nuevo", "off": "Encendido de nuevo"}.get(antes, "Vuelve al programa")
+            diario.anotar(tipo, nombre, "funciona otra vez en automático", ahora)
+        modos[k] = ahora_m
+
+    s = sensor_de(clave, est, sensores or []) if sensores else None
+    if not s:
+        return
+    real = s[1]
+    en_confort = horas_seguidas_en_confort(programa_semanal(est["horario"]), ahora) >= 2
+    aviso = None
+    if en_confort and real <= confort - 1.0:
+        aviso = "frio"
+    elif real >= confort + 1.5:
+        aviso = "calor"
+    previo = avisos.get(k)
+    if aviso is None and previo and not en_confort:
+        avisos[k] = None  # fuera de las horas de confort deja de avisar, sin anotarlo
+        return
+    if aviso != previo:
+        if aviso == "frio":
+            diario.anotar("Habitación fría", nombre, f"{coma(real)} °C y debería estar a {coma(confort)} °C", ahora)
+        elif aviso == "calor":
+            diario.anotar("Demasiado calor", nombre, f"{coma(real)} °C, por encima de {coma(confort)} °C", ahora)
+        elif previo:
+            diario.anotar("Temperatura normal", nombre, f"{coma(real)} °C", ahora)
+        avisos[k] = aviso
 
 
 def main():
@@ -494,14 +595,39 @@ def main():
             orden_ajustar(config, prueba=True)
         elif orden == "sensores":
             orden_sensores(config)
+        elif orden == "registro":
+            diario.generar_pagina(leer_estado().get("_ahora"))
+            print("Registro:", diario.PAGINA)
+            if hasattr(__import__("os"), "startfile"):
+                __import__("os").startfile(diario.PAGINA)
+            return
         else:
             print(__doc__)
+            return
     except urllib.error.HTTPError as e:
-        registrar(f"error del servidor ({e.code}) en {e.url}: {e.read().decode(errors='replace')[:300]}")
-        sys.exit(1)
+        fallo(orden, f"error del servidor TermoWeb ({e.code})",
+              f"error del servidor ({e.code}) en {e.url}: {e.read().decode(errors='replace')[:300]}")
     except urllib.error.URLError as e:
-        registrar(f"sin conexion: {e.reason}")
-        sys.exit(1)
+        fallo(orden, "sin conexión a internet o con TermoWeb", f"sin conexion: {e.reason}")
+    else:
+        if orden == "ajustar" and not prueba:
+            estado = leer_estado()
+            if estado.pop("_error", None):
+                diario.anotar("Conexión recuperada", "Todos", "vuelve a funcionar la conexión")
+                guardar_estado(estado)
+                diario.generar_pagina(estado.get("_ahora"))
+
+
+def fallo(orden, corto, largo):
+    registrar(largo)
+    if orden == "ajustar":
+        estado = leer_estado()
+        if not estado.get("_error"):  # solo la primera vez, no cada hora
+            diario.anotar("Error", "Todos", corto)
+            estado["_error"] = corto
+            guardar_estado(estado)
+        diario.generar_pagina(estado.get("_ahora"))
+    sys.exit(1)
 
 
 if __name__ == "__main__":

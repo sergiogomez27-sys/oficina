@@ -455,8 +455,14 @@ def orden_ajustar(config, prueba):
 
     base = {}  # confort de cada estancia antes de la correccion del sensor
 
+    extra = leer_extra()
+
     def calcular(clave, est):
         c, e, nota = temperaturas_de_hoy(est, config, datos, hoy)
+        d = extra.get(clave or "", 0)
+        if d:
+            c, e = c + d, e + d
+            nota += f", ajuste pedido {d:+.1f}"
         base[clave] = c
         corr, nota_s = corregir(clave, est, c, sensores, estado, ahora, config)
         if corr:
@@ -579,10 +585,44 @@ def vigilar(nombre, clave, est, a, perdido, confort, sensores, modos, avisos, ah
         avisos[k] = aviso
 
 
+def leer_extra():
+    """Ajustes pedidos por el bot: {estancia: grados de mas o de menos}."""
+    try:
+        return leer_json("ajustes_bot.json")
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def guardar_extra(extra):
+    with open(CARPETA / "ajustes_bot.json", "w", encoding="utf-8") as f:
+        json.dump({k: v for k, v in extra.items() if v}, f, ensure_ascii=False, indent=1)
+
+
+def poner_fuera(config, fuera):
+    """Todos en eco todo el dia (fuera=True) o vuelta al horario normal."""
+    tw = conectar()
+    for nombre, clave, est, (dev_id, tipo, addr, _) in plan(config, tw.radiadores()):
+        prog = [ECO] * 168 if fuera else programa_semanal(est["horario"])
+        tw.cambiar(dev_id, tipo, addr, {"units": "C", "prog": prog})
+        tw.cambiar(dev_id, tipo, addr, {"mode": "auto"})
+    estado = leer_estado()
+    estado["_fuera"] = fuera
+    guardar_estado(estado)
+    diario.anotar("Horario enviado", "Todos",
+                  "fuera de casa: todos en eco todo el día" if fuera else "en casa: horario normal")
+    diario.generar_pagina(estado.get("_ahora"))
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     prueba = "--prueba" in sys.argv
     orden = args[0] if args else "ver"
+    if not ejecutar(orden, prueba):
+        sys.exit(1)
+
+
+def ejecutar(orden, prueba=False):
+    """Ejecuta una orden. Devuelve False si ha fallado la conexion (ya queda anotado)."""
     config = leer_json("config.json")
     try:
         if orden == "ver":
@@ -600,15 +640,15 @@ def main():
             print("Registro:", diario.PAGINA)
             if hasattr(__import__("os"), "startfile"):
                 __import__("os").startfile(diario.PAGINA)
-            return
+            return True
         else:
             print(__doc__)
-            return
+            return True
     except urllib.error.HTTPError as e:
-        fallo(orden, f"error del servidor TermoWeb ({e.code})",
-              f"error del servidor ({e.code}) en {e.url}: {e.read().decode(errors='replace')[:300]}")
+        return fallo(orden, f"error del servidor TermoWeb ({e.code})",
+                     f"error del servidor ({e.code}) en {e.url}: {e.read().decode(errors='replace')[:300]}")
     except urllib.error.URLError as e:
-        fallo(orden, "sin conexión a internet o con TermoWeb", f"sin conexion: {e.reason}")
+        return fallo(orden, "sin conexión a internet o con TermoWeb", f"sin conexion: {e.reason}")
     else:
         if orden == "ajustar" and not prueba:
             estado = leer_estado()
@@ -616,6 +656,7 @@ def main():
                 diario.anotar("Conexión recuperada", "Todos", "vuelve a funcionar la conexión")
                 guardar_estado(estado)
                 diario.generar_pagina(estado.get("_ahora"))
+        return True
 
 
 def fallo(orden, corto, largo):
@@ -627,7 +668,7 @@ def fallo(orden, corto, largo):
             estado["_error"] = corto
             guardar_estado(estado)
         diario.generar_pagina(estado.get("_ahora"))
-    sys.exit(1)
+    return False
 
 
 if __name__ == "__main__":

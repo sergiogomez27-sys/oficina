@@ -66,6 +66,46 @@ Para activarlo:
 
 Para que la corrección funcione, la tarea se repite **cada hora** (a y 5). `aplicar.py` la crea así y usa `pythonw`, así que no se abre ninguna ventana. Solo envía algo a TermoWeb cuando cambia una temperatura.
 
+## Bot de Telegram
+
+El bot hace de «servidor»: se queda funcionando siempre, ajusta las temperaturas cada hora (a y 5), te avisa de las incidencias en el momento y entiende mensajes.
+
+| Le escribes | Hace |
+|---|---|
+| `estado` | cómo está cada habitación: temperatura del sensor, qué le toca y si hay algo raro |
+| `sube medio grado al salón`, `tengo frío en el cuarto de Gael`, `baja 1 grado en el de los aitas`, `sube todo 0,5` | sube o baja esa habitación (confort y eco) hasta que digas `normal` |
+| `normal salón`, `normal todo` | quita lo que hayas subido o bajado |
+| `fuera` / `en casa` | todos en eco todo el día / vuelta al horario normal |
+| `registro` | los últimos sucesos |
+| `ajustar` | aplica ya el tiempo y los sensores |
+| `invitar` | código de 10 minutos para que otra persona use el bot |
+| `avisos de cambios sí` / `no` | avisarte también de cada cambio de temperatura (por defecto solo las incidencias) |
+
+Lo que pidas se guarda en `ajustes_bot.json`, encima de las temperaturas de `config.json`, entre −3 y +3 °C.
+
+Para ponerlo en marcha:
+1. En Telegram, abre **@BotFather**, escribe `/newbot`, elige un nombre (por ejemplo «Calefacción casa») y un usuario que acabe en `bot`. Te da un **token**.
+2. Copia `telegram.ejemplo.json` como `telegram.json` y pega el token. Ese archivo no se sube nunca (`.gitignore`).
+3. Doble clic en `aplicar.py`: deja el bot en marcha, hace que arranque solo al iniciar sesión en Windows (carpeta Inicio) y quita la tarea de cada hora, porque ya lo hace el bot.
+4. En Telegram, busca tu bot y escríbele `/start`. **La primera persona que lo haga queda como dueña**; las demás necesitan un código de `invitar`.
+
+Si copias una versión nueva de los archivos, el bot se reinicia solo.
+
+**En una Raspberry Pi** (más adelante): copia la carpeta, por ejemplo a `/home/pi/termoweb`, y crea `/etc/systemd/system/termoweb.service`:
+```
+[Unit]
+Description=Bot calefaccion TermoWeb
+After=network-online.target
+[Service]
+WorkingDirectory=/home/pi/termoweb
+ExecStart=/usr/bin/python3 /home/pi/termoweb/bot.py
+Restart=always
+User=pi
+[Install]
+WantedBy=multi-user.target
+```
+Después ejecuta `sudo systemctl enable --now termoweb`. Antes, quita el bot del PC: borra «Calefaccion TermoWeb (bot).pyw» de la carpeta Inicio (`Windows + R`, escribe `shell:startup`) y reinicia el PC.
+
 ## Registro de incidencias y cambios
 
 Cada hora, el programa apunta lo que pasa en dos archivos de la carpeta:

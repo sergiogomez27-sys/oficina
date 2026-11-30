@@ -15,3 +15,5 @@ termoweb/switchbot.json
 termoweb/estado.json
 termoweb/eventos.csv
 termoweb/registro.html
+termoweb/telegram.json
+termoweb/ajustes_bot.json

@@ -33,6 +33,28 @@ def crear_tarea():
         print("No se pudo crear la tarea:", (r.stderr or r.stdout).strip())
 
 
+def poner_bot():
+    """Deja el bot de Telegram funcionando ahora y al iniciar sesion en Windows."""
+    import os
+    python = Path(sys.executable)
+    pythonw = python.parent / "pythonw.exe"
+    if not pythonw.exists():
+        pythonw = python
+    inicio = Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs/Startup"
+    if inicio.parent.exists():
+        inicio.mkdir(exist_ok=True)
+        (inicio / "Calefaccion TermoWeb (bot).pyw").write_text(
+            "import runpy, sys\n"
+            f"sys.path.insert(0, r\"{CARPETA}\")\n"
+            f"runpy.run_path(r\"{CARPETA / 'bot.py'}\", run_name=\"__main__\")\n", encoding="utf-8")
+        print("El bot arrancará solo cada vez que inicies sesión en Windows.")
+    # El bot ya ajusta cada hora: se quita la tarea de cada hora para no hacerlo dos veces
+    subprocess.run(["schtasks", "/Delete", "/TN", "TermoWeb ajustar", "/F"], capture_output=True)
+    banderas = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    subprocess.Popen([str(pythonw), str(CARPETA / "bot.py")], cwd=CARPETA, creationflags=banderas)
+    print("Bot de Telegram en marcha. Escríbele /start desde Telegram.")
+
+
 def main():
     import termoweb as t
 
@@ -62,8 +84,11 @@ def main():
     print("\n=== 3. Temperaturas de hoy ===")
     sys.argv.append("--siempre")
     t.orden_ajustar(config, prueba=False)
-    print("\n=== 4. Tarea cada hora ===")
-    crear_tarea()
+    print("\n=== 4. Funcionamiento automático ===")
+    if (CARPETA / "telegram.json").exists():
+        poner_bot()
+    else:
+        crear_tarea()
     print("\nListo. Incidencias y cambios: abre registro.html (doble clic) o eventos.csv (Excel).")
 
 

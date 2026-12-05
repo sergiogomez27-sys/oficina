@@ -46,8 +46,9 @@
   },
 
   "sensores": {
-    "_nota": "Sensores SwitchBot (switchbot.json). Cada estancia usa el sensor de su campo \"sensor\" o el que lleve su nombre. Si la habitacion se queda 0,3 °C o mas por debajo o por encima del confort, su radiador se corrige medio grado cada hora, hasta este maximo.",
-    "correccion_maxima": 2.0
+    "_nota": "Sensores SwitchBot (switchbot.json). Cada estancia usa el sensor de su campo \"sensor\" o el que lleve su nombre. Si la habitacion se queda 0,3 °C o mas por debajo o por encima del confort, su radiador se corrige medio grado (como mucho cada 2 horas), hasta este maximo. Con corregir_eco en false, la correccion solo sube el confort: de noche y fuera de casa se queda el eco normal, que gasta menos.",
+    "correccion_maxima": 1.0,
+    "corregir_eco": false
   },
 
   "ajuste_clima": {

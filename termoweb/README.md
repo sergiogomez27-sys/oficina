@@ -55,7 +55,7 @@ El radiador mide la temperatura cerca de sí mismo, donde suele hacer más calor
 
 - Solo corrige cuando la habitación lleva **2 horas en confort**, para dar tiempo a que se caliente.
 - Si el sensor marca 0,3 °C o más **por debajo** del confort, sube ese radiador medio grado; si marca 0,3 °C o más **por encima**, lo baja medio grado.
-- Como mucho un cambio **cada 2 horas** por habitación, y nunca más de **2 °C** en total (`correccion_maxima`). La corrección se aplica también al eco y se guarda en `estado.json`.
+- Como mucho un cambio **cada 2 horas** por habitación, y nunca más de **1 °C** en total (`correccion_maxima`). Solo corrige el confort: el eco de la noche y de las ausencias se queda como está (`corregir_eco: false`), que es donde más se ahorra. Se guarda en `estado.json`.
 - Sensores: `termometro` (salón), `Sensor temperatura` (cuarto aitas) y, en el cuarto de Fede y Gael, el que lleve «Fede» o «Gael» en el nombre. Se cambian en el campo `sensor` de cada habitación, en `config.json`.
 
 Para activarlo:

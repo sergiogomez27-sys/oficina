@@ -7,6 +7,9 @@
 
   "antihielo": 7,
 
+  "_precio": "Precio medio de la luz en euros por kWh, para calcular el gasto. Mira tu factura y cambialo.",
+  "precio_kwh": 0.15,
+
   "estancias": {
     "comedor": {
       "buscar": ["comedor", "salon", "sala"],

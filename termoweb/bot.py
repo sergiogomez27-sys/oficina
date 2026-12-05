@@ -40,6 +40,7 @@ AYUDA = """Puedo hacer esto:
 • fuera: todos los radiadores en eco hasta que vuelvas
 • en casa: vuelve el horario normal
 • registro: los últimos sucesos
+• consumo (o consumo 30): kWh y euros de cada día y de cada radiador
 • ajustar: aplica ahora el tiempo y los sensores (lo hago solo cada hora)
 • invitar: código para que otra persona use el bot
 • avisos de cambios sí / no: avisarte también de cada cambio de temperatura"""
@@ -139,6 +140,9 @@ def atender(a, chat, texto):
     if t.startswith("estado") or "como esta" in t or t == "/estado":
         tw.ejecutar("ajustar")
         return texto_estado()
+    if "consumo" in t or "gasto" in t or "gastado" in t or "factura" in t:
+        m = re.search(r"\d+", t)
+        return tw.texto_consumo(config, min(int(m.group()), 60) if m else 7)
     if t.startswith("registro") or "incidencia" in t or t == "/registro":
         return texto_registro()
     if t.startswith("ajustar") or t == "/ajustar":

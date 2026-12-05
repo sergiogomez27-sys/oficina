@@ -404,7 +404,8 @@ def horas_seguidas_en_confort(prog, ahora):
 
 def corregir(clave, est, confort, sensores, estado, ahora, config):
     """Ajusta la correccion de la estancia con su sensor. Devuelve (correccion, nota)."""
-    corr = estado.get(clave or "", 0.0)
+    lim = config.get("sensores", {}).get("correccion_maxima", 2.0)
+    corr = max(-lim, min(lim, estado.get(clave or "", 0.0)))  # si se baja el maximo, se aplica ya
     if sensores is None:
         return corr, ""
     s = sensor_de(clave, est, sensores)
@@ -419,7 +420,6 @@ def corregir(clave, est, confort, sensores, estado, ahora, config):
     ultimo = ultimos.get(clave)
     reposo = ultimo and (ahora - dt.datetime.fromisoformat(ultimo)) < dt.timedelta(hours=2)
     if horas_seguidas_en_confort(prog, ahora) >= 2 and not reposo:
-        lim = config.get("sensores", {}).get("correccion_maxima", 2.0)
         antes = corr
         error = confort - real
         if error >= 0.3:
@@ -522,7 +522,9 @@ def orden_ajustar(config, prueba):
         corr, nota_s = corregir(clave, est, c, sensores, estado, ahora, config)
         if corr:
             c = min(max(c + corr, lc[0]), lc[1] + 1)
-            e = min(max(e + corr, le[0]), le[1], c - 1)
+            if config.get("sensores", {}).get("corregir_eco", True):
+                e = e + corr
+            e = min(max(e, le[0]), le[1], c - 1)
         if corr and "->" not in nota_s:
             nota_s += f", correccion {corr:+.1f}"
         return c, e, ", ".join(x for x in (nota, nota_s) if x)

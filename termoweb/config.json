@@ -7,8 +7,8 @@
 
   "antihielo": 7,
 
-  "_precio": "Precio medio de la luz en euros por kWh, para calcular el gasto. Mira tu factura y cambialo.",
-  "precio_kwh": 0.15,
+  "_precio": "Lo que cuesta cada kWh de mas: energia 0,146 €/kWh (factura Iberdrola) + impuesto electrico 5,11 % + IVA 21 %. La potencia contratada no cuenta: se paga igual.",
+  "precio_kwh": 0.186,
 
   "estancias": {
     "comedor": {

@@ -10,6 +10,7 @@ Uso:
     python termoweb.py tiempo              muestra las temperaturas de hoy de cada estancia sin cambiar nada
     python termoweb.py sensores            muestra los sensores SwitchBot y a que estancia va cada uno
     python termoweb.py registro            abre registro.html: incidencias y cambios de temperatura
+    python termoweb.py consumo [dias]      kWh y euros de cada radiador, dia a dia (7 dias por defecto)
 
 Si existe switchbot.json, "ajustar" lee tambien la temperatura real de cada habitacion y corrige
 su radiador poco a poco (medio grado cada vez, como mucho 2 °C). Conviene ejecutarlo cada hora.
@@ -114,6 +115,22 @@ class TermoWeb:
                     if nodo.get("lost"):
                         self.perdidos.add((dev_id, nodo["addr"]))
         return lista
+
+    def muestras(self, dev_id, tipo, addr, desde, hasta):
+        """[(segundos, Wh acumulados)] del contador de energia del radiador (una por hora)."""
+        r = self._pedir(f"/api/v2/devs/{dev_id}/{tipo}/{addr}/samples?start={int(desde)}&end={int(hasta)}")
+        lista = r.get("samples", []) if isinstance(r, dict) else (r or [])
+        salida = []
+        for m in lista:
+            t, c = m.get("t", m.get("timestamp")), m.get("counter", m.get("value"))
+            if isinstance(c, dict):
+                c = c.get("value")
+            try:
+                t, c = float(t), float(c)
+            except (TypeError, ValueError):
+                continue
+            salida.append((t / 1000 if t >= 1e12 else t, c))
+        return sorted(salida)
 
     def ajustes(self, dev_id, tipo, addr):
         return self._pedir(f"/api/v2/devs/{dev_id}/{tipo}/{addr}/settings")
@@ -416,6 +433,44 @@ def corregir(clave, est, confort, sensores, estado, ahora, config):
     return corr, nota
 
 
+def consumo(config, dias=7):
+    """Devuelve (dias, filas, precio): filas = [(radiador, {fecha: kWh})]."""
+    hoy = dt.date.today()
+    inicio = dt.datetime.combine(hoy - dt.timedelta(days=dias - 1), dt.time())
+    fechas = [(inicio + dt.timedelta(days=i)).date() for i in range(dias)]
+    tw = conectar()
+    filas = []
+    for dev_id, tipo, addr, nombre in tw.radiadores():
+        m = tw.muestras(dev_id, tipo, addr, inicio.timestamp() - 3600, time.time())
+        por_dia = {f: 0.0 for f in fechas}
+        for (t0, c0), (t1, c1) in zip(m, m[1:]):
+            dia = dt.datetime.fromtimestamp(t1 - 1).date()
+            if dia in por_dia and c1 >= c0:  # si el contador se reinicia, se ignora ese tramo
+                por_dia[dia] += (c1 - c0) / 1000
+        filas.append((nombre, por_dia))
+    return fechas, filas, config.get("precio_kwh", 0.15)
+
+
+def texto_consumo(config, dias=7):
+    fechas, filas, precio = consumo(config, dias)
+    lineas = [f"Consumo de los ultimos {dias} dias (hoy hasta ahora), a {precio:.2f} €/kWh:".replace(".", ","), ""]
+    total_dia = {f: sum(r[1][f] for r in filas) for f in fechas}
+    for f in fechas:
+        nombre = DIAS[f.weekday()][:3]
+        lineas.append(f"  {nombre} {f:%d/%m}  {total_dia[f]:5.1f} kWh  {total_dia[f] * precio:5.2f} €".replace(".", ","))
+    total = sum(total_dia.values())
+    completos = [total_dia[f] for f in fechas[:-1]] or [total]
+    lineas += ["", f"  Total     {total:5.1f} kWh  {total * precio:5.2f} €".replace(".", ","),
+               f"  Media de un dia completo: {sum(completos) / len(completos):.1f} kWh, "
+               f"{sum(completos) / len(completos) * precio:.2f} € (unos {sum(completos) / len(completos) * precio * 30:.0f} € al mes)".replace(".", ","),
+               "", "  Por radiador:"]
+    for nombre, por_dia in sorted(filas, key=lambda r: -sum(r[1].values())):
+        kwh = sum(por_dia.values())
+        parte = kwh / total * 100 if total else 0
+        lineas.append(f"  {nombre:<18} {kwh:5.1f} kWh  {kwh * precio:5.2f} €  ({parte:.0f} %)".replace(".", ","))
+    return "\n".join(lineas)
+
+
 def orden_sensores(config):
     sb = conectar_switchbot()
     if not sb:
@@ -633,6 +688,9 @@ def ejecutar(orden, prueba=False):
             orden_ajustar(config, prueba)
         elif orden == "tiempo":
             orden_ajustar(config, prueba=True)
+        elif orden == "consumo":
+            dias = next((int(a) for a in sys.argv[2:] if a.isdigit()), 7)
+            print(texto_consumo(config, dias))
         elif orden == "sensores":
             orden_sensores(config)
         elif orden == "registro":

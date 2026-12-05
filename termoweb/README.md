@@ -77,6 +77,7 @@ El bot hace de «servidor»: se queda funcionando siempre, ajusta las temperatur
 | `normal salón`, `normal todo` | quita lo que hayas subido o bajado |
 | `fuera` / `en casa` | todos en eco todo el día / vuelta al horario normal |
 | `registro` | los últimos sucesos |
+| `consumo` · `consumo 30` | kWh y euros de cada día y de cada radiador (7 días, o los que digas) |
 | `ajustar` | aplica ya el tiempo y los sensores |
 | `invitar` | código de 10 minutos para que otra persona use el bot |
 | `avisos de cambios sí` / `no` | avisarte también de cada cambio de temperatura (por defecto solo las incidencias) |
@@ -105,6 +106,10 @@ User=pi
 WantedBy=multi-user.target
 ```
 Después ejecuta `sudo systemctl enable --now termoweb`. Antes, quita el bot del PC: borra «Calefaccion TermoWeb (bot).pyw» de la carpeta Inicio (`Windows + R`, escribe `shell:startup`) y reinicia el PC.
+
+## Consumo
+
+`python termoweb.py consumo` (o `consumo 30`), o escribir `consumo` al bot, muestra los kWh y los euros de cada día y de cada radiador, con la media diaria y una estimación al mes. Los datos son los contadores de energía que guarda TermoWeb, uno por hora. El precio está en `config.json` (`precio_kwh`, 0,15 €/kWh por defecto): pon el de tu factura.
 
 ## Registro de incidencias y cambios
 

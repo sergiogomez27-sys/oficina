@@ -10,6 +10,9 @@
   "_precio": "Lo que cuesta cada kWh de mas: energia 0,146 €/kWh (factura Iberdrola) + impuesto electrico 5,11 % + IVA 21 %. La potencia contratada no cuenta: se paga igual.",
   "precio_kwh": 0.186,
 
+  "_tope": "Ningun radiador se programa por encima de esta temperatura, pase lo que pase (tiempo, sensores o lo que se pida por Telegram).",
+  "temperatura_maxima": 21.0,
+
   "estancias": {
     "comedor": {
       "buscar": ["comedor", "salon", "sala"],

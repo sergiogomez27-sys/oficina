@@ -527,6 +527,11 @@ def orden_ajustar(config, prueba):
             e = min(max(e, le[0]), le[1], c - 1)
         if corr and "->" not in nota_s:
             nota_s += f", correccion {corr:+.1f}"
+        tope = config.get("temperatura_maxima")
+        if tope and c > tope:  # regla fija: ningun radiador por encima de este tope
+            c = tope
+            nota_s += f", tope {tope} °C"
+        e = min(e, c - 1)
         return c, e, ", ".join(x for x in (nota, nota_s) if x)
 
     if prueba:

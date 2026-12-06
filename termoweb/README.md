@@ -39,6 +39,8 @@ Os levantáis a las 8:00, os acostáis a las 21:30 y entre semana no hay nadie d
 - **Cuarto bici**: fresco, mejor para entrenar en el rodillo. No baja de 15,5 °C para que no salgan humedades.
 - **Antihielo**: 7 °C en todos.
 
+**Tope:** ningún radiador se programa por encima de **21 °C** (`temperatura_maxima` en `config.json`), sumen lo que sumen el tiempo, los sensores o lo que se pida al bot. Por debajo de 21 °C todo funciona igual.
+
 ## Ajuste diario según el tiempo
 
 Cada mañana, con la previsión de cada habitación en sus horas de uso:

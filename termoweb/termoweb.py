@@ -479,7 +479,9 @@ def orden_sensores(config):
     if not sensores:
         print("SwitchBot no devuelve sensores de temperatura. Revisa que tengan activado el servicio en la nube.")
     for s in sensores:
-        estancia = next((c for c, e in config["estancias"].items() if sensor_de(c, e, [s])), None)
+        estancia = next((c for c, e in config["estancias"].items() if sensor_de(c, e, [s])), None) or \
+            next((f"{c} (sin radiador, solo mide)" for c, e in config.get("solo_sensor", {}).items()
+                  if sensor_de(c, e, [s])), None)
         print(f"  {s[0]:<24} {s[1]:>5.1f} °C  {s[2] or '-':>3} %   -> {estancia or 'SIN ESTANCIA'}")
     estado = {k: v for k, v in leer_estado().items() if not k.startswith("_")}
     if estado:
@@ -561,7 +563,7 @@ def orden_ajustar(config, prueba):
             a = tw.ajustes(dev_id, tipo, addr)
         except urllib.error.URLError:
             a = {}
-        vigilar(nombre, clave, est, a, (dev_id, addr) in tw.perdidos, base[clave], sensores, modos, avisos, ahora)
+        vigilar(nombre, clave, est, a, (dev_id, addr) in tw.perdidos, base[clave], sensores, modos, avisos, ahora, e)
 
         prog = a.get("prog") if len(a.get("prog") or []) == 168 else programa_semanal(est["horario"])
         toca = {CONFORT: "confort", ECO: "eco", ANTIHIELO: "antihielo"}.get(
@@ -570,7 +572,7 @@ def orden_ajustar(config, prueba):
         ahora_estado.append({
             "radiador": nombre, "modo": a.get("mode"), "perdido": (dev_id, addr) in tw.perdidos,
             "toca": toca, "objetivo": c if toca == "confort" else e if toca == "eco" else antihielo,
-            "sensor": s[1] if s else None, "radiador_mide": a.get("mtemp"), "confort": c, "eco": e,
+            "sensor": s[1] if s else None, "humedad": s[2] if s else None, "radiador_mide": a.get("mtemp"), "confort": c, "eco": e,
         })
 
         if not forzar and enviado.get(clave_envio) == ptemp:
@@ -584,6 +586,10 @@ def orden_ajustar(config, prueba):
                           f"confort {coma(antes[2])} → {coma(c)} °C, eco {coma(antes[1])} → {coma(e)} °C"
                           f" · {legible(nota)}",
                           ahora)
+    for clave, est in config.get("solo_sensor", {}).items():
+        s = sensor_de(clave, est, sensores or [])
+        ahora_estado.append({"radiador": clave.capitalize(), "solo_sensor": True,
+                             "sensor": s[1] if s else None, "humedad": s[2] if s else None})
     estado["_enviado"] = enviado
     estado["_ahora"] = ahora_estado
     guardar_estado(estado)
@@ -604,7 +610,7 @@ def coma(x):
     return f"{float(x):.1f}".replace(".", ",")
 
 
-def vigilar(nombre, clave, est, a, perdido, confort, sensores, modos, avisos, ahora):
+def vigilar(nombre, clave, est, a, perdido, confort, sensores, modos, avisos, ahora, eco=None):
     """Anota en el diario cuando un radiador cambia de estado (solo el cambio, no cada hora)."""
     k = nombre
     antes = modos.get(k)
@@ -627,12 +633,19 @@ def vigilar(nombre, clave, est, a, perdido, confort, sensores, modos, avisos, ah
     if not s:
         return
     real = s[1]
-    en_confort = horas_seguidas_en_confort(programa_semanal(est["horario"]), ahora) >= 2
+    prog = programa_semanal(est["horario"])
     aviso = None
-    if en_confort and real <= confort - 1.0:
-        aviso = "frio"
-    elif real >= confort + 1.5:
-        aviso = "calor"
+    if CONFORT not in prog:
+        # siempre en eco (cuarto bici): solo avisa si se queda muy frio; al entrenar es normal que suba
+        confort, en_confort = eco, True
+        if real <= eco - 1.0:
+            aviso = "frio"
+    else:
+        en_confort = horas_seguidas_en_confort(prog, ahora) >= 2
+        if en_confort and real <= confort - 1.0:
+            aviso = "frio"
+        elif real >= confort + 1.5:
+            aviso = "calor"
     previo = avisos.get(k)
     if aviso is None and previo and not en_confort:
         avisos[k] = None  # fuera de las horas de confort deja de avisar, sin anotarlo

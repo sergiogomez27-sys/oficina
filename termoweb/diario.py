@@ -84,6 +84,12 @@ def generar_pagina(ahora_estado=None, ultima=None):
 
     filas_ahora = ""
     for r in ahora_estado or []:
+        humedad = f" · {r['humedad']:.0f} %" if isinstance(r.get("humedad"), (int, float)) else ""
+        if r.get("solo_sensor"):
+            filas_ahora += (
+                f"<tr><td>{_e(r['radiador'])}</td><td><span class='et'>sin radiador</span></td>"
+                f"<td>—</td><td>—</td><td>{_num(r.get('sensor'))}{humedad}</td><td>—</td><td>—</td></tr>\n")
+            continue
         modo = {"auto": "automático", "off": "APAGADO", "manual": "manual",
                 "modified_auto": "cambiado a mano"}.get(r.get("modo"), r.get("modo") or "—")
         clase = "mal" if r.get("modo") == "off" or r.get("perdido") else (
@@ -93,7 +99,7 @@ def generar_pagina(ahora_estado=None, ultima=None):
         filas_ahora += (
             f"<tr><td>{_e(r['radiador'])}</td><td><span class='et {clase}'>{_e(modo)}</span></td>"
             f"<td>{_e(r.get('toca', '—'))}</td><td>{_num(r.get('objetivo'))}</td>"
-            f"<td>{_num(r.get('sensor'))}</td><td>{_num(r.get('radiador_mide'))}</td>"
+            f"<td>{_num(r.get('sensor'))}{humedad}</td><td>{_num(r.get('radiador_mide'))}</td>"
             f"<td>{_num(r.get('confort'))} / {_num(r.get('eco'))}</td></tr>\n")
 
     bloques = ""

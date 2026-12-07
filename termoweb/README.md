@@ -59,12 +59,15 @@ El radiador mide la temperatura cerca de sí mismo, donde suele hacer más calor
 - Si el sensor marca 0,3 °C o más **por debajo** del confort, sube ese radiador medio grado; si marca 0,3 °C o más **por encima**, lo baja medio grado.
 - Como mucho un cambio **cada 2 horas** por habitación, y nunca más de **1 °C** en total (`correccion_maxima`). Solo corrige el confort: el eco de la noche y de las ausencias se queda como está (`corregir_eco: false`), que es donde más se ahorra. Se guarda en `estado.json`.
 - Sensores: `termometro` (salón), `Sensor temperatura` (cuarto aitas) y, en el cuarto de Fede y Gael, el que lleve «Fede» o «Gael» en el nombre. Se cambian en el campo `sensor` de cada habitación, en `config.json`.
+- **Cuarto bici**: el sensor que lleve «bici» en el nombre (p. ej. «Temp Bici»). Como esa habitación está siempre en eco, no corrige nada: solo avisa si baja 1 °C por debajo del eco (14,5 °C). Si sube mientras entrenáis no avisa.
+- **Cocina** (sin radiador): el sensor que lleve «cocina» en el nombre. Solo se ve su temperatura y humedad en «estado» y en `registro.html`. Va en el apartado `solo_sensor` de `config.json`; ahí se pueden añadir más habitaciones sin radiador (por ejemplo el baño).
 
 Para activarlo:
 1. En la app SwitchBot, ve a **Perfil › Ajustes › Información de la app** (o «Acerca de»), toca **10 veces** sobre la versión y entra en **Opciones de desarrollador**. Ahí están el **token** y la **clave secreta**.
 2. Copia `switchbot.ejemplo.json` como `switchbot.json` y pégalos. Ese archivo no se sube nunca (`.gitignore`).
 3. En cada sensor, en la app SwitchBot, activa **Servicio en la nube** (Ajustes del dispositivo).
-4. `python termoweb.py sensores` muestra cada sensor, su temperatura y a qué habitación va.
+4. Los sensores nuevos se añaden en la app SwitchBot al mismo hub; no hay que tocar nada más aquí.
+5. `python termoweb.py sensores` muestra cada sensor, su temperatura y a qué habitación va.
 
 Para que la corrección funcione, la tarea se repite **cada hora** (a y 5). `aplicar.py` la crea así y usa `pythonw`, así que no se abre ninguna ventana. Solo envía algo a TermoWeb cuando cambia una temperatura.
 

@@ -108,6 +108,13 @@ def texto_estado():
         return "Todavía no tengo datos. Escribe «ajustar» y te lo digo."
     lineas = []
     for r in filas:
+        if r.get("solo_sensor"):
+            if r.get("sensor") is not None:
+                hum = f", {r['humedad']:.0f} % de humedad" if isinstance(r.get("humedad"), (int, float)) else ""
+                lineas.append(f"• {r['radiador']}: {tw.coma(r['sensor'])} °C{hum} (sin radiador)")
+            else:
+                lineas.append(f"• {r['radiador']}: sensor sin datos (sin radiador)")
+            continue
         modo = {"auto": "", "off": " · APAGADO", "manual": " · manual",
                 "modified_auto": " · cambiado a mano"}.get(r.get("modo"), "")
         if r.get("perdido"):

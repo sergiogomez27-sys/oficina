@@ -42,6 +42,11 @@
     }
   },
 
+  "_solo_sensor": "Habitaciones sin radiador que tienen sensor SwitchBot: solo se ven en «estado» y en registro.html (temperatura y humedad), no se ajusta nada.",
+  "solo_sensor": {
+    "cocina": { "buscar": ["cocina", "sukalde"] }
+  },
+
   "por_defecto": {
     "orientacion": "interior",
     "horario": { "laborables": ["7-9", "12-21"], "fin_de_semana": ["7-21"] },

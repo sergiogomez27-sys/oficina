@@ -47,6 +47,11 @@
     "cocina": { "buscar": ["cocina", "sukalde"] }
   },
 
+  "_enchufes": "Radiadores sin conexion a TermoWeb enchufados a un enchufe SwitchBot. Cada 5 minutos el bot mira el sensor de su habitacion: en las horas de confort lo enciende si la habitacion esta 0,3 °C (margen) por debajo del confort y lo apaga al llegar. Fuera de esas horas, en modo fuera o sin sensor, apagado. potencia: vatios del radiador, para calcular el gasto.",
+  "enchufes": {
+    "Radiador Fede (enchufe)": { "enchufe": "enchufe radiador Fede", "estancia": "cuarto fede y gael", "potencia": 950, "margen": 0.3 }
+  },
+
   "por_defecto": {
     "orientacion": "interior",
     "horario": { "laborables": ["7-9", "12-21"], "fin_de_semana": ["7-21"] },

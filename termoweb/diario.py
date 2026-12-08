@@ -85,6 +85,13 @@ def generar_pagina(ahora_estado=None, ultima=None):
     filas_ahora = ""
     for r in ahora_estado or []:
         humedad = f" · {r['humedad']:.0f} %" if isinstance(r.get("humedad"), (int, float)) else ""
+        if r.get("enchufe"):
+            filas_ahora += (
+                f"<tr><td>{_e(r['radiador'])}</td><td><span class='et {'cambio' if r.get('encendido') else ''}'>"
+                f"{'enchufe encendido' if r.get('encendido') else 'enchufe apagado'}</span></td>"
+                f"<td>{_e(r.get('toca', '—'))}</td><td>{_num(r.get('objetivo'))}</td>"
+                f"<td>{_num(r.get('sensor'))}{humedad}</td><td>—</td><td>{_e(r.get('motivo', ''))}</td></tr>\n")
+            continue
         if r.get("solo_sensor"):
             filas_ahora += (
                 f"<tr><td>{_e(r['radiador'])}</td><td><span class='et'>sin radiador</span></td>"

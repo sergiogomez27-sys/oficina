@@ -71,6 +71,17 @@ Para activarlo:
 
 Para que la corrección funcione, la tarea se repite **cada hora** (a y 5). `aplicar.py` la crea así y usa `pythonw`, así que no se abre ninguna ventana. Solo envía algo a TermoWeb cuando cambia una temperatura.
 
+## Aprendizaje (la herramienta aprende sola)
+
+Cada radiador regula con su propia sonda, pegada a él, que marca más que la habitación. `aprende.py` aprende, habitación por habitación, **cuánto más marca el radiador que el sensor real** según la temperatura de fuera y el sol:
+
+- Cada hora, si la habitación lleva 2 horas en confort y el radiador está en automático, apunta una muestra: temperatura de fuera, sol, lo que mide el radiador, lo que marca el sensor y lo programado. Todas quedan en `datos_aprendizaje.csv` (se abre con Excel).
+- Con mínimos cuadrados recursivos ajusta `desfase = a + b·(fuera − 10)/10 + c·sol/500`. Las muestras recientes pesan más (memoria de unas 200 horas), así que se adapta al cambiar el tiempo o la estación. Lo aprendido se guarda en `aprendizaje.json`.
+- Con **12 muestras** de una habitación (uno o dos días) empieza a mandar: programa el radiador a **confort de la habitación + desfase previsto** con el tiempo de las 2 próximas horas. Al empezar, la corrección antigua de esa habitación vuelve a 0 y la corrección fina de ±0,5 °C sigue por encima.
+- Hasta entonces, y en las habitaciones sin sensor, se sigue con la tabla del tiempo.
+- Si a menudo el radiador no llega a lo programado, avisa de que le falta potencia.
+- Telegram: **aprendizaje**. PC: `python termoweb.py aprendizaje`.
+
 ## Habitaciones como mucho a 20 °C
 
 `temperatura_maxima_habitacion` (20,0 °C): lo máximo que deben marcar los sensores. La corrección con sensores y el radiador del enchufe nunca buscan más; si una habitación pasa de 20,5 °C, su radiador baja medio grado sin esperar las 2 horas. Es distinto de `temperatura_maxima` (21 °C), que es lo más alto que se programa en un radiador.

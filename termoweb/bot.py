@@ -26,6 +26,7 @@ from pathlib import Path
 CARPETA = Path(__file__).resolve().parent
 sys.path.insert(0, str(CARPETA))
 
+import aprende  # noqa: E402
 import diario  # noqa: E402
 import termoweb as tw  # noqa: E402
 
@@ -43,6 +44,7 @@ AYUDA = """Puedo hacer esto:
 • consumo (o consumo 30): kWh y euros de cada día y de cada radiador
 • ajustar: aplica ahora el tiempo y los sensores (lo hago solo cada hora)
 • enchufe apagado / enchufe auto: parar o volver a poner solo el radiador del enchufe de Fede
+• aprendizaje: lo que he aprendido de cada radiador
 • invitar: código para que otra persona use el bot
 • avisos de cambios sí / no: avisarte también de cada cambio de temperatura"""
 
@@ -168,6 +170,8 @@ def atender(a, chat, texto):
         tw.poner_fuera(config, False)
         tw.ejecutar("ajustar")
         return "Bienvenidos. Vuelve el horario normal.\n\n" + texto_estado()
+    if "aprend" in t:
+        return aprende.resumen()
     if t.startswith("enchufe"):
         estado = tw.leer_estado()
         pausa = bool(re.search(r"\b(apaga|apagado|apagalo|pausa|para|no|off)\b", t))
@@ -247,7 +251,7 @@ def una_sola_vez():
     return s
 
 
-CODIGO = [CARPETA / n for n in ("bot.py", "termoweb.py", "diario.py")]
+CODIGO = [CARPETA / n for n in ("bot.py", "termoweb.py", "diario.py", "aprende.py")]
 
 
 def version():

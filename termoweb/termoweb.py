@@ -422,12 +422,15 @@ def corregir(clave, est, confort, sensores, estado, ahora, config):
         return corr, ""
     real = s[1]
     nota = f"sensor {real:.1f} °C"
+    confort = min(confort, config.get("temperatura_maxima_habitacion") or 99)  # lo que debe marcar el sensor
     prog = programa_semanal(est["horario"])
     # Solo se aprende cuando la habitacion lleva 2 horas en confort y le ha dado tiempo a calentarse
     # y como mucho un cambio cada 2 horas: los radiadores tardan en notar el cambio.
     ultimos = estado.setdefault("_ultimo_cambio", {})
     ultimo = ultimos.get(clave)
     reposo = ultimo and (ahora - dt.datetime.fromisoformat(ultimo)) < dt.timedelta(hours=2)
+    if real >= confort + 0.5:
+        reposo = False  # si se pasa del maximo de la habitacion, se baja sin esperar
     if horas_seguidas_en_confort(prog, ahora) >= 2 and not reposo:
         antes = corr
         error = confort - real
@@ -518,7 +521,7 @@ def orden_enchufes(config):
         registrar(f"enchufes: no se pudo leer SwitchBot ({e})")
         return
     filas = [r for r in estado.get("_ahora", []) if not r.get("enchufe")]
-    tope = config.get("temperatura_maxima") or 99
+    tope = min(config.get("temperatura_maxima") or 99, config.get("temperatura_maxima_habitacion") or 99)
     try:
         for nombre, e in conf.items():
             yo = info.setdefault(nombre, {})
@@ -599,6 +602,7 @@ def orden_ajustar(config, prueba):
     lc, le = lim.get("confort", [0, 99]), lim.get("eco", [0, 99])
 
     base = {}  # confort de cada estancia antes de la correccion del sensor
+    tope_hab = config.get("temperatura_maxima_habitacion") or 99
 
     extra = leer_extra()
 
@@ -651,14 +655,14 @@ def orden_ajustar(config, prueba):
             a = tw.ajustes(dev_id, tipo, addr)
         except urllib.error.URLError:
             a = {}
-        vigilar(nombre, clave, est, a, (dev_id, addr) in tw.perdidos, base[clave], sensores, modos, avisos, ahora, e)
+        vigilar(nombre, clave, est, a, (dev_id, addr) in tw.perdidos, min(base[clave], tope_hab), sensores, modos, avisos, ahora, e)
 
         prog = a.get("prog") if len(a.get("prog") or []) == 168 else programa_semanal(est["horario"])
         toca = {CONFORT: "confort", ECO: "eco", ANTIHIELO: "antihielo"}.get(
             prog[ahora.weekday() * 24 + ahora.hour], "—")
         s = sensor_de(clave, est, sensores or [])
         ahora_estado.append({
-            "radiador": nombre, "clave": clave, "base": min(base[clave], config.get("temperatura_maxima") or 99),
+            "radiador": nombre, "clave": clave, "base": min(base[clave], config.get("temperatura_maxima") or 99, tope_hab),
             "modo": a.get("mode"), "perdido": (dev_id, addr) in tw.perdidos,
             "toca": toca, "objetivo": c if toca == "confort" else e if toca == "eco" else antihielo,
             "sensor": s[1] if s else None, "humedad": s[2] if s else None, "radiador_mide": a.get("mtemp"), "confort": c, "eco": e,

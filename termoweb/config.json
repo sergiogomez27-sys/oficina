@@ -13,6 +13,9 @@
   "_tope": "Ningun radiador se programa por encima de esta temperatura, pase lo que pase (tiempo, sensores o lo que se pida por Telegram).",
   "temperatura_maxima": 21.0,
 
+  "_tope_habitacion": "Lo maximo que deben marcar los sensores de las habitaciones. La correccion con sensores y el radiador del enchufe nunca buscan mas que esto; si una habitacion lo pasa, se baja su radiador.",
+  "temperatura_maxima_habitacion": 20.0,
+
   "estancias": {
     "comedor": {
       "buscar": ["comedor", "salon", "sala"],

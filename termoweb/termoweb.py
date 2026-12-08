@@ -9,6 +9,7 @@ Uso:
     python termoweb.py ajustar [--prueba]  calcula las temperaturas de hoy con la prevision y las envia
     python termoweb.py tiempo              muestra las temperaturas de hoy de cada estancia sin cambiar nada
     python termoweb.py sensores            muestra los sensores SwitchBot y a que estancia va cada uno
+    python termoweb.py aprendizaje         lo aprendido: cuanto mas marca cada radiador que su habitacion
     python termoweb.py enchufes            radiadores sin conexion en un enchufe SwitchBot: los enciende o apaga
     python termoweb.py registro            abre registro.html: incidencias y cambios de temperatura
     python termoweb.py consumo [dias]      kWh y euros de cada radiador, dia a dia (7 dias por defecto)
@@ -33,6 +34,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import aprende
 import diario
 
 CARPETA = Path(__file__).resolve().parent
@@ -267,6 +269,15 @@ def temperaturas_de_hoy(estancia, config, datos, hoy):
     confort = min(max(confort, lc[0]), lc[1])
     eco = min(max(eco, le[0]), le[1], confort - 1)
     return round(confort * 2) / 2, round(eco * 2) / 2, ", ".join(notas)
+
+
+def exterior(datos, desde, horas=1):
+    """Temperatura y sol medios de fuera en las horas [desde, desde + horas). (None, None) sin datos."""
+    desde = desde.replace(minute=0, second=0, microsecond=0)
+    sel = [(x, r) for t, _, x, r in datos if desde <= t < desde + dt.timedelta(hours=horas)]
+    if not sel:
+        return None, None
+    return media([x for x, _ in sel]), media([r for _, r in sel]) or 0
 
 
 def leer_prevision(config):
@@ -606,6 +617,9 @@ def orden_ajustar(config, prueba):
 
     extra = leer_extra()
 
+    aprendido = aprende.leer()
+    ext, sol = exterior(datos, ahora, 2) if datos else (None, None)  # las 2 proximas horas
+
     def calcular(clave, est):
         c, e, nota = temperaturas_de_hoy(est, config, datos, hoy)
         d = extra.get(clave or "", 0)
@@ -613,7 +627,18 @@ def orden_ajustar(config, prueba):
             c, e = c + d, e + d
             nota += f", ajuste pedido {d:+.1f}"
         base[clave] = c
-        corr, nota_s = corregir(clave, est, c, sensores, estado, ahora, config)
+        des = aprende.desfase(clave, ext, sol, aprendido) if clave and ext is not None else None
+        if des is not None:
+            # Lo aprendido manda: la habitacion debe estar a su confort y el radiador marca «des» de mas
+            objetivo = min(est["confort"] + d, tope_hab)
+            if clave not in estado.setdefault("_aprendido", {}):
+                estado["_aprendido"][clave] = ahora.isoformat(timespec="minutes")
+                estado[clave] = 0.0  # la correccion de antes ya va dentro de lo aprendido
+            c = min(max(round((objetivo + des) * 2) / 2, lc[0]), lc[1])
+            nota = (f"aprendido: habitación {objetivo} °C + {des:.1f} que marca de más el radiador"
+                    f" con {ext:.1f} °C fuera")
+            base[clave] = objetivo
+        corr, nota_s = corregir(clave, est, base[clave], sensores, estado, ahora, config)
         if corr:
             c = min(max(c + corr, lc[0]), lc[1] + 1)
             if config.get("sensores", {}).get("corregir_eco", True):
@@ -658,6 +683,14 @@ def orden_ajustar(config, prueba):
         vigilar(nombre, clave, est, a, (dev_id, addr) in tw.perdidos, min(base[clave], tope_hab), sensores, modos, avisos, ahora, e)
 
         prog = a.get("prog") if len(a.get("prog") or []) == 168 else programa_semanal(est["horario"])
+        s = sensor_de(clave, est, sensores or [])
+        if (s and clave and a.get("mtemp") not in (None, "") and a.get("mode") == "auto" and datos
+                and (dev_id, addr) not in tw.perdidos and horas_seguidas_en_confort(prog, ahora) >= 2):
+            x, r = exterior(datos, ahora, 1)
+            if x is not None:
+                pt = a.get("ptemp") or []
+                aprende.apuntar(clave, ahora, x, r, float(a["mtemp"]), s[1],
+                                float(pt[2]) if len(pt) == 3 else None)
         toca = {CONFORT: "confort", ECO: "eco", ANTIHIELO: "antihielo"}.get(
             prog[ahora.weekday() * 24 + ahora.hour], "—")
         s = sensor_de(clave, est, sensores or [])
@@ -805,6 +838,8 @@ def ejecutar(orden, prueba=False):
         elif orden == "consumo":
             dias = next((int(a) for a in sys.argv[2:] if a.isdigit()), 7)
             print(texto_consumo(config, dias))
+        elif orden == "aprendizaje":
+            print(aprende.resumen())
         elif orden == "enchufes":
             orden_enchufes(config)
         elif orden == "sensores":

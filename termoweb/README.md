@@ -71,6 +71,17 @@ Para activarlo:
 
 Para que la corrección funcione, la tarea se repite **cada hora** (a y 5). `aplicar.py` la crea así y usa `pythonw`, así que no se abre ninguna ventana. Solo envía algo a TermoWeb cuando cambia una temperatura.
 
+## Parte diario
+
+Cada mañana a las **6:30** (`parte_diario` en `config.json`; `""` para no mandarlo) el bot manda por Telegram el parte del día anterior:
+- tiempo de fuera (mínima, máxima y media);
+- consumo en kWh y euros, comparado con la media de la semana, y reparto por radiador;
+- cada habitación en sus horas de confort: media, mínima y cuántas horas estuvo bien (a menos de 0,5 °C del objetivo); el cuarto bici y la cocina, entre qué temperaturas estuvieron (y la humedad);
+- horas que estuvo encendido el radiador del enchufe;
+- incidencias del día y cómo va el aprendizaje.
+
+Para tenerlo en cualquier momento: escribe **parte**. Las temperaturas de cada hora se guardan en `temperaturas.csv`.
+
 ## Aprendizaje (la herramienta aprende sola)
 
 Cada radiador regula con su propia sonda, pegada a él, que marca más que la habitación. `aprende.py` aprende, habitación por habitación, **cuánto más marca el radiador que el sensor real** según la temperatura de fuera y el sol:

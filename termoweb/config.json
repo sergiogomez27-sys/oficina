@@ -7,6 +7,9 @@
 
   "antihielo": 7,
 
+  "_parte": "A esta hora el bot manda por Telegram el parte del dia anterior. \"\" para no mandarlo.",
+  "parte_diario": "06:30",
+
   "_precio": "Lo que cuesta cada kWh de mas: energia 0,146 €/kWh (factura Iberdrola) + impuesto electrico 5,11 % + IVA 21 %. La potencia contratada no cuenta: se paga igual.",
   "precio_kwh": 0.186,
 

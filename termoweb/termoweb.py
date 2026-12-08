@@ -22,6 +22,7 @@ Solo usa la biblioteca estandar de Python (no hace falta instalar nada).
 """
 
 import base64
+import csv
 import datetime as dt
 import hashlib
 import hmac
@@ -716,11 +717,36 @@ def orden_ajustar(config, prueba):
         s = sensor_de(clave, est, sensores or [])
         ahora_estado.append({"radiador": clave.capitalize(), "solo_sensor": True,
                              "sensor": s[1] if s else None, "humedad": s[2] if s else None})
+    historial(ahora_estado, ahora, estado)
     ahora_estado += [r for r in estado.get("_ahora", []) if r.get("enchufe")]
     estado["_enviado"] = enviado
     estado["_ahora"] = ahora_estado
     guardar_estado(estado)
     diario.generar_pagina(ahora_estado, ahora)
+
+
+HISTORIAL = CARPETA / "temperaturas.csv"
+
+
+def historial(filas, ahora, estado):
+    """Una linea por habitacion y hora en temperaturas.csv (para el parte diario)."""
+    hora = f"{ahora:%Y-%m-%d %H}"
+    if estado.get("_historial") == hora:
+        return
+    estado["_historial"] = hora
+    nuevo = not HISTORIAL.exists()
+    with open(HISTORIAL, "a", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f, delimiter=";")
+        if nuevo:
+            w.writerow(["fecha", "hora", "habitacion", "sensor", "humedad", "toca", "objetivo_habitacion"])
+        for r in filas:
+            if r.get("enchufe"):
+                continue
+            num = lambda x: "" if x is None else f"{float(x):.1f}"  # noqa: E731
+            w.writerow([f"{ahora:%Y-%m-%d}", f"{ahora:%H}", r.get("clave") or r["radiador"].lower(),
+                        num(r.get("sensor")), "" if r.get("humedad") is None else f"{float(r['humedad']):.0f}",
+                        "" if r.get("solo_sensor") else r.get("toca", ""),
+                        num(r.get("base")) if r.get("toca") == "confort" else ""])
 
 
 def legible(nota):

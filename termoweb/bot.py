@@ -28,6 +28,7 @@ sys.path.insert(0, str(CARPETA))
 
 import aprende  # noqa: E402
 import diario  # noqa: E402
+import parte  # noqa: E402
 import termoweb as tw  # noqa: E402
 
 AJUSTES = CARPETA / "telegram.json"
@@ -44,6 +45,7 @@ AYUDA = """Puedo hacer esto:
 • consumo (o consumo 30): kWh y euros de cada día y de cada radiador
 • ajustar: aplica ahora el tiempo y los sensores (lo hago solo cada hora)
 • enchufe apagado / enchufe auto: parar o volver a poner solo el radiador del enchufe de Fede
+• parte: el resumen de ayer (te lo mando solo cada mañana)
 • aprendizaje: lo que he aprendido de cada radiador
 • invitar: código para que otra persona use el bot
 • avisos de cambios sí / no: avisarte también de cada cambio de temperatura"""
@@ -170,6 +172,8 @@ def atender(a, chat, texto):
         tw.poner_fuera(config, False)
         tw.ejecutar("ajustar")
         return "Bienvenidos. Vuelve el horario normal.\n\n" + texto_estado()
+    if t.startswith("parte") or t == "/parte":
+        return parte.texto_parte(config)
     if "aprend" in t:
         return aprende.resumen()
     if t.startswith("enchufe"):
@@ -251,7 +255,7 @@ def una_sola_vez():
     return s
 
 
-CODIGO = [CARPETA / n for n in ("bot.py", "termoweb.py", "diario.py", "aprende.py")]
+CODIGO = [CARPETA / n for n in ("bot.py", "termoweb.py", "diario.py", "aprende.py", "parte.py")]
 
 
 def version():
@@ -263,6 +267,7 @@ def main():
     inicial = version()
     a = leer_ajustes()
     a.setdefault("chats", [])
+    a.setdefault("parte", dt.date.today().isoformat())  # el primer parte, la mañana siguiente
     offset = a.get("offset")
     ultima_hora = None
     ultimo_enchufe = 0
@@ -281,6 +286,14 @@ def main():
             if ahora.minute >= 5 and hora != ultima_hora:
                 ultima_hora = hora
                 tw.ejecutar("ajustar")
+            cuando = tw.leer_json("config.json").get("parte_diario", "06:30")
+            if cuando and ahora.strftime("%H:%M") >= cuando and a.get("parte") != ahora.date().isoformat():
+                a["parte"] = ahora.date().isoformat()  # una vez al dia, aunque falle
+                guardar_ajustes(a)
+                try:
+                    enviar(a, parte.texto_parte())
+                except Exception:
+                    tw.registrar("bot: error en el parte diario\n" + traceback.format_exc())
             if time.time() - ultimo_enchufe >= 300:  # radiadores con enchufe: cada 5 minutos
                 ultimo_enchufe = time.time()
                 tw.ejecutar("enchufes")

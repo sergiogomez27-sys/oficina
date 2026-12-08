@@ -9,6 +9,7 @@ Uso:
     python termoweb.py ajustar [--prueba]  calcula las temperaturas de hoy con la prevision y las envia
     python termoweb.py tiempo              muestra las temperaturas de hoy de cada estancia sin cambiar nada
     python termoweb.py sensores            muestra los sensores SwitchBot y a que estancia va cada uno
+    python termoweb.py enchufes            radiadores sin conexion en un enchufe SwitchBot: los enciende o apaga
     python termoweb.py registro            abre registro.html: incidencias y cambios de temperatura
     python termoweb.py consumo [dias]      kWh y euros de cada radiador, dia a dia (7 dias por defecto)
 
@@ -331,7 +332,7 @@ class SwitchBot:
     def __init__(self, token, secreto):
         self.token, self.secreto = token, secreto
 
-    def _pedir(self, ruta):
+    def _pedir(self, ruta, cuerpo=None):
         t = str(int(time.time() * 1000))
         nonce = str(uuid.uuid4())
         firma = base64.b64encode(hmac.new(self.secreto.encode(), (self.token + t + nonce).encode(),
@@ -339,17 +340,25 @@ class SwitchBot:
         peticion = urllib.request.Request(SWITCHBOT + ruta, headers={
             "Authorization": self.token, "sign": firma, "t": t, "nonce": nonce,
             "Content-Type": "application/json; charset=utf8",
-        })
+        }, data=json.dumps(cuerpo).encode() if cuerpo is not None else None)
         with urllib.request.urlopen(peticion, timeout=20) as r:
             datos = json.load(r)
         if datos.get("statusCode") != 100:
             raise RuntimeError(f"SwitchBot: {datos.get('message')} ({datos.get('statusCode')})")
         return datos.get("body", {})
 
-    def sensores(self):
+    def dispositivos(self):
+        return self._pedir("/devices").get("deviceList", [])
+
+    def orden(self, id_, orden):
+        """turnOn / turnOff para un enchufe."""
+        return self._pedir(f"/devices/{id_}/commands",
+                           {"command": orden, "parameter": "default", "commandType": "command"})
+
+    def sensores(self, dispositivos=None):
         """Devuelve [(nombre, temperatura, humedad)] de los sensores con temperatura."""
         lista = []
-        for d in self._pedir("/devices").get("deviceList", []):
+        for d in dispositivos if dispositivos is not None else self.dispositivos():
             tipo = d.get("deviceType", "")
             if "Meter" in tipo or "IOSensor" in tipo or tipo.startswith("Hub 2"):
                 estado = self._pedir(f"/devices/{d['deviceId']}/status")
@@ -448,6 +457,10 @@ def consumo(config, dias=7):
             if dia in por_dia and c1 >= c0:  # si el contador se reinicia, se ignora ese tramo
                 por_dia[dia] += (c1 - c0) / 1000
         filas.append((nombre, por_dia))
+    for nombre, info in leer_estado().get("_enchufes", {}).items():
+        kwh = info.get("kwh", {})
+        if nombre in config.get("enchufes", {}):
+            filas.append((nombre + " (aprox.)", {f: kwh.get(f.isoformat(), 0.0) for f in fechas}))
     return fechas, filas, config.get("precio_kwh", 0.15)
 
 
@@ -486,6 +499,81 @@ def orden_sensores(config):
     estado = {k: v for k, v in leer_estado().items() if not k.startswith("_")}
     if estado:
         print("\nCorreccion actual de cada radiador:", ", ".join(f"{k} {v:+.1f}" for k, v in estado.items()))
+
+
+def orden_enchufes(config):
+    """Radiadores sin conexion enchufados a un enchufe SwitchBot: hace de termostato con el sensor
+    de su habitacion. Solo calienta en las horas de confort, hasta el confort de esa habitacion."""
+    conf = config.get("enchufes") or {}
+    sb = conectar_switchbot() if conf else None
+    if not sb:
+        return
+    ahora = dt.datetime.now()
+    estado = leer_estado()
+    info = estado.setdefault("_enchufes", {})
+    try:
+        lista = sb.dispositivos()
+        sensores = sb.sensores(lista)
+    except Exception as e:
+        registrar(f"enchufes: no se pudo leer SwitchBot ({e})")
+        return
+    filas = [r for r in estado.get("_ahora", []) if not r.get("enchufe")]
+    tope = config.get("temperatura_maxima") or 99
+    try:
+        for nombre, e in conf.items():
+            yo = info.setdefault(nombre, {})
+            clave = e["estancia"]
+            est = config["estancias"][clave]
+            d = next((x for x in lista if sin_acentos(x.get("deviceName", "").strip()) == sin_acentos(e["enchufe"])), None)
+            if not d:
+                if not yo.get("perdido"):
+                    diario.anotar("Sin conexión", nombre, f"no encuentro el enchufe «{e['enchufe']}» en SwitchBot", ahora)
+                    yo["perdido"] = True
+                continue
+            if yo.pop("perdido", None):
+                diario.anotar("Conectado de nuevo", nombre, "el enchufe vuelve a responder", ahora)
+            encendido = sb._pedir(f"/devices/{d['deviceId']}/status").get("power") == "on"
+
+            # gasto aproximado: tiempo encendido x potencia del radiador
+            if yo.get("on") and yo.get("visto"):
+                minutos = min((ahora.timestamp() - yo["visto"]) / 60, 15)
+                kwh = yo.setdefault("kwh", {})
+                dia = ahora.date().isoformat()
+                kwh[dia] = round(kwh.get(dia, 0) + minutos / 60 * e.get("potencia", 1000) / 1000, 3)
+                for viejo in sorted(kwh)[:-62]:
+                    kwh.pop(viejo)
+
+            s = sensor_de(clave, est, sensores)
+            fila = next((r for r in filas if r.get("clave") == clave), {})
+            prog = programa_semanal(est["horario"])
+            en_confort = prog[ahora.weekday() * 24 + ahora.hour] == CONFORT and not estado.get("_fuera")
+            objetivo = min(fila.get("base") or est["confort"], tope) if en_confort else None
+            if estado.get("_enchufes_pausa") or not s or objetivo is None:
+                quiere, motivo = False, ("en pausa" if estado.get("_enchufes_pausa") else
+                                         "sin sensor" if not s else "fuera de las horas de confort")
+            elif s[1] <= objetivo - e.get("margen", 0.3):
+                quiere, motivo = True, f"{coma(s[1])} °C, quiere {coma(objetivo)} °C"
+            elif s[1] >= objetivo:
+                quiere, motivo = False, f"{coma(s[1])} °C, ya llega a {coma(objetivo)} °C"
+            else:
+                quiere, motivo = encendido, f"{coma(s[1])} °C, sigue como está"
+            # no encender y apagar seguido: como poco 10 minutos entre cambios (apagar por horario, siempre)
+            if quiere and not encendido and ahora.timestamp() - yo.get("cambio", 0) < 600:
+                quiere = False
+            if quiere != encendido:
+                sb.orden(d["deviceId"], "turnOn" if quiere else "turnOff")
+                yo["cambio"] = ahora.timestamp()
+                registrar(f"{nombre}: enchufe {'encendido' if quiere else 'apagado'} ({motivo})")
+            yo.update(on=quiere, visto=ahora.timestamp())
+            filas.append({"radiador": nombre, "enchufe": True, "encendido": quiere, "clave": clave,
+                          "toca": "confort" if objetivo else "apagado", "objetivo": objetivo,
+                          "sensor": s[1] if s else None, "humedad": s[2] if s else None, "motivo": motivo})
+    except Exception as ex:  # un fallo de SwitchBot no debe parar nada; se reintenta en 5 minutos
+        registrar(f"enchufes: error ({ex})")
+        filas += [r for r in estado.get("_ahora", []) if r.get("enchufe") and r not in filas]
+    estado["_ahora"] = filas
+    guardar_estado(estado)
+    diario.generar_pagina(filas, ahora)
 
 
 def leer_estado():
@@ -570,7 +658,8 @@ def orden_ajustar(config, prueba):
             prog[ahora.weekday() * 24 + ahora.hour], "—")
         s = sensor_de(clave, est, sensores or [])
         ahora_estado.append({
-            "radiador": nombre, "modo": a.get("mode"), "perdido": (dev_id, addr) in tw.perdidos,
+            "radiador": nombre, "clave": clave, "base": min(base[clave], config.get("temperatura_maxima") or 99),
+            "modo": a.get("mode"), "perdido": (dev_id, addr) in tw.perdidos,
             "toca": toca, "objetivo": c if toca == "confort" else e if toca == "eco" else antihielo,
             "sensor": s[1] if s else None, "humedad": s[2] if s else None, "radiador_mide": a.get("mtemp"), "confort": c, "eco": e,
         })
@@ -590,6 +679,7 @@ def orden_ajustar(config, prueba):
         s = sensor_de(clave, est, sensores or [])
         ahora_estado.append({"radiador": clave.capitalize(), "solo_sensor": True,
                              "sensor": s[1] if s else None, "humedad": s[2] if s else None})
+    ahora_estado += [r for r in estado.get("_ahora", []) if r.get("enchufe")]
     estado["_enviado"] = enviado
     estado["_ahora"] = ahora_estado
     guardar_estado(estado)
@@ -711,6 +801,8 @@ def ejecutar(orden, prueba=False):
         elif orden == "consumo":
             dias = next((int(a) for a in sys.argv[2:] if a.isdigit()), 7)
             print(texto_consumo(config, dias))
+        elif orden == "enchufes":
+            orden_enchufes(config)
         elif orden == "sensores":
             orden_sensores(config)
         elif orden == "registro":

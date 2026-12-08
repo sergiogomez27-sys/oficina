@@ -71,6 +71,19 @@ Para activarlo:
 
 Para que la corrección funcione, la tarea se repite **cada hora** (a y 5). `aplicar.py` la crea así y usa `pythonw`, así que no se abre ninguna ventana. Solo envía algo a TermoWeb cuando cambia una temperatura.
 
+## Radiador con enchufe SwitchBot (cuarto de Fede)
+
+El cuarto de Fede y Gael tiene, además de su radiador TermoWeb, un **Ecotermi RB 10 de 950 W** que no se conecta a TermoWeb. Está enchufado al enchufe SwitchBot **«enchufe radiador Fede»** y la herramienta hace de termostato:
+
+- Cada **5 minutos** (lo hace el bot) mira el sensor de la habitación.
+- Solo en las **horas de confort** de esa habitación: si está **0,3 °C por debajo** del confort, enciende el enchufe; al **llegar al confort**, lo apaga. Entre medias lo deja como está y nunca lo vuelve a encender antes de 10 minutos.
+- Fuera de las horas de confort, en modo «fuera», sin sensor o en pausa: **apagado**. Respeta el tope de 21 °C y lo que pidas con «sube/baja».
+- En el propio radiador deja la temperatura en **21–22 °C** y encendido: así, si algo fallara con el enchufe encendido, el radiador no pasa de ahí.
+- Su gasto se calcula por el tiempo encendido × 950 W (aproximado) y sale en «consumo».
+- En Telegram: «enchufe apagado» lo para; «enchufe auto» lo vuelve a poner en automático.
+
+Se configura en `enchufes` de `config.json`. Si se enciende o apaga el enchufe a mano desde la app SwitchBot, en 5 minutos la herramienta lo vuelve a dejar como toca: para pararlo, usa «enchufe apagado».
+
 ## Bot de Telegram
 
 El bot hace de «servidor»: se queda funcionando siempre, ajusta las temperaturas cada hora (a y 5), te avisa de las incidencias en el momento y entiende mensajes.

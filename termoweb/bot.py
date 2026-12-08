@@ -42,6 +42,7 @@ AYUDA = """Puedo hacer esto:
 • registro: los últimos sucesos
 • consumo (o consumo 30): kWh y euros de cada día y de cada radiador
 • ajustar: aplica ahora el tiempo y los sensores (lo hago solo cada hora)
+• enchufe apagado / enchufe auto: parar o volver a poner solo el radiador del enchufe de Fede
 • invitar: código para que otra persona use el bot
 • avisos de cambios sí / no: avisarte también de cada cambio de temperatura"""
 
@@ -108,6 +109,9 @@ def texto_estado():
         return "Todavía no tengo datos. Escribe «ajustar» y te lo digo."
     lineas = []
     for r in filas:
+        if r.get("enchufe"):
+            lineas.append(f"• {r['radiador']}: {'ENCENDIDO' if r.get('encendido') else 'apagado'} ({r.get('motivo', '')})")
+            continue
         if r.get("solo_sensor"):
             if r.get("sensor") is not None:
                 hum = f", {r['humedad']:.0f} % de humedad" if isinstance(r.get("humedad"), (int, float)) else ""
@@ -125,6 +129,8 @@ def texto_estado():
     extra = tw.leer_extra()
     if extra:
         lineas.append("\nAjustes pedidos: " + ", ".join(f"{k} {tw.coma(v)}" for k, v in extra.items()))
+    if estado.get("_enchufes_pausa"):
+        lineas.append("\nEnchufes en pausa: escribe «enchufe auto» para que vuelvan a funcionar solos.")
     if estado.get("_fuera"):
         lineas.append("\nModo FUERA: todos en eco. Escribe «en casa» para volver al horario.")
     return "\n".join(lineas)
@@ -162,6 +168,14 @@ def atender(a, chat, texto):
         tw.poner_fuera(config, False)
         tw.ejecutar("ajustar")
         return "Bienvenidos. Vuelve el horario normal.\n\n" + texto_estado()
+    if t.startswith("enchufe"):
+        estado = tw.leer_estado()
+        pausa = bool(re.search(r"\b(apaga|apagado|apagalo|pausa|para|no|off)\b", t))
+        estado["_enchufes_pausa"] = pausa
+        tw.guardar_estado(estado)
+        tw.ejecutar("enchufes")
+        return ("Enchufes apagados y en pausa. Escribe «enchufe auto» para que vuelvan a funcionar solos."
+                if pausa else "Enchufes en automático otra vez.") + "\n\n" + texto_estado()
     if t.startswith("invitar"):
         codigo = f"{random.randint(0, 999999):06d}"
         a["invitacion"] = {"codigo": codigo, "hasta": time.time() + 600}
@@ -247,6 +261,7 @@ def main():
     a.setdefault("chats", [])
     offset = a.get("offset")
     ultima_hora = None
+    ultimo_enchufe = 0
     tw.registrar("bot de Telegram en marcha")
     if a["chats"]:
         enviar(a, "Calefacción en marcha. Escribe «ayuda» para ver lo que puedo hacer.")
@@ -262,6 +277,9 @@ def main():
             if ahora.minute >= 5 and hora != ultima_hora:
                 ultima_hora = hora
                 tw.ejecutar("ajustar")
+            if time.time() - ultimo_enchufe >= 300:  # radiadores con enchufe: cada 5 minutos
+                ultimo_enchufe = time.time()
+                tw.ejecutar("enchufes")
             avisos_nuevos(a)
 
             novedades = api(a["token"], "getUpdates", offset=offset, timeout=50,

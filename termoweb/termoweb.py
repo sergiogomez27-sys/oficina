@@ -423,6 +423,11 @@ def horas_seguidas_en_confort(prog, ahora):
     return n
 
 
+def tope_habitacion(config):
+    """Lo maximo que debe marcar el sensor de una habitacion: 20 °C si config.json no dice otra cosa."""
+    return float(config.get("temperatura_maxima_habitacion") or 20.0)
+
+
 def corregir(clave, est, confort, sensores, estado, ahora, config):
     """Ajusta la correccion de la estancia con su sensor. Devuelve (correccion, nota)."""
     lim = config.get("sensores", {}).get("correccion_maxima", 2.0)
@@ -434,7 +439,7 @@ def corregir(clave, est, confort, sensores, estado, ahora, config):
         return corr, ""
     real = s[1]
     nota = f"sensor {real:.1f} °C"
-    confort = min(confort, config.get("temperatura_maxima_habitacion") or 99)  # lo que debe marcar el sensor
+    confort = min(confort, tope_habitacion(config))  # lo que debe marcar el sensor
     prog = programa_semanal(est["horario"])
     # Solo se aprende cuando la habitacion lleva 2 horas en confort y le ha dado tiempo a calentarse
     # y como mucho un cambio cada 2 horas: los radiadores tardan en notar el cambio.
@@ -533,7 +538,7 @@ def orden_enchufes(config):
         registrar(f"enchufes: no se pudo leer SwitchBot ({e})")
         return
     filas = [r for r in estado.get("_ahora", []) if not r.get("enchufe")]
-    tope = min(config.get("temperatura_maxima") or 99, config.get("temperatura_maxima_habitacion") or 99)
+    tope = min(config.get("temperatura_maxima") or 99, tope_habitacion(config))
     try:
         for nombre, e in conf.items():
             yo = info.setdefault(nombre, {})
@@ -614,7 +619,7 @@ def orden_ajustar(config, prueba):
     lc, le = lim.get("confort", [0, 99]), lim.get("eco", [0, 99])
 
     base = {}  # confort de cada estancia antes de la correccion del sensor
-    tope_hab = config.get("temperatura_maxima_habitacion") or 99
+    tope_hab = tope_habitacion(config)
 
     extra = leer_extra()
 

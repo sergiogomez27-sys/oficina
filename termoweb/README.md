@@ -71,6 +71,15 @@ Para activarlo:
 
 Para que la corrección funcione, la tarea se repite **cada hora** (a y 5). `aplicar.py` la crea así y usa `pythonw`, así que no se abre ninguna ventana. Solo envía algo a TermoWeb cuando cambia una temperatura.
 
+## Consumo del mes (toda la casa y calefacciones)
+
+Escribe **mes** al bot (también va cada mañana dentro del parte): lo gastado este mes por las calefacciones (TermoWeb y enchufe) y, si existe `datadis.json`, el de **toda la casa** con el porcentaje que son las calefacciones, el resto de la casa y una previsión para final de mes.
+
+Toda la casa sale de **Datadis** (gratis, datos oficiales del contador; llegan con 1–2 días de retraso):
+1. Date de alta en datadis.es con tu DNI.
+2. Copia `datadis.ejemplo.json` como `datadis.json` y pon tu NIF y la contraseña de Datadis. No se sube nunca.
+3. Se consulta como mucho cada 6 horas (`casa_cache.json`).
+
 ## Parte diario
 
 Cada mañana a las **6:30** (`parte_diario` en `config.json`; `""` para no mandarlo) el bot manda por Telegram el parte del día anterior:

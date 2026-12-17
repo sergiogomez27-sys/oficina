@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.request
 
 import aprende
+import casa
 import diario
 import termoweb as tw
 
@@ -111,6 +112,8 @@ def texto_parte(config=None, dia=None):
     else:
         lineas += ["", "✅ Sin incidencias."]
 
+    lineas += ["", texto_mes(config)]
+
     apr = aprende.leer()
     if apr:
         listas = [k for k, m in apr.items() if m["n"] >= aprende.MINIMO]
@@ -118,6 +121,64 @@ def texto_parte(config=None, dia=None):
         lineas.append("🧠 Aprendizaje: " + "; ".join(
             x for x in ((", ".join(listas) + " ya aprendido") if listas else "",
                         ("aprendiendo " + ", ".join(faltan)) if faltan else "") if x))
+    return "\n".join(lineas)
+
+
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
+         "octubre", "noviembre", "diciembre"]
+
+
+def texto_mes(config=None):
+    """Lo que lleva gastado el mes: toda la casa (Datadis) y cuanto de eso son las calefacciones."""
+    config = config or tw.leer_json("config.json")
+    hoy = dt.date.today()
+    inicio = hoy.replace(day=1)
+    precio = config.get("precio_kwh", 0.15)
+    lineas = [f"📅 {MESES[hoy.month - 1].capitalize()} hasta hoy ({hoy.day} días)"]
+
+    try:
+        fechas, filas, precio = tw.consumo(config, hoy.day)
+        cal = {f: sum(r[1].get(f, 0) for r in filas) for f in fechas if f >= inicio}
+    except Exception as e:
+        return "\n".join(lineas + [f"No he podido leer las calefacciones ({e})."])
+    total_cal = sum(cal.values())
+
+    try:
+        dias_casa = casa.dias_del_mes(hoy)
+    except Exception as e:
+        dias_casa, error = None, str(e)
+    else:
+        error = None
+
+    if dias_casa:
+        con_datos = sorted(d for d, k in dias_casa.items() if k > 0)
+        ultimo = dt.date.fromisoformat(con_datos[-1]) if con_datos else None
+        if ultimo:
+            total_casa = sum(dias_casa.values())
+            cal_mismos = sum(k for f, k in cal.items() if f <= ultimo)
+            parte_cal = cal_mismos / total_casa * 100 if total_casa else 0
+            lineas += [f"🏠 Toda la casa (hasta el {ultimo:%d/%m}): {c(total_casa)} kWh · unos {c(total_casa * precio, 2)} €",
+                       f"🔥 Calefacciones esos días: {c(cal_mismos)} kWh · {c(cal_mismos * precio, 2)} € "
+                       f"({parte_cal:.0f} % de la casa)",
+                       f"   Resto de la casa: {c(total_casa - cal_mismos)} kWh"]
+            if ultimo < hoy:
+                lineas.append(f"🔥 Calefacciones hasta hoy: {c(total_cal)} kWh · {c(total_cal * precio, 2)} €")
+        else:
+            dias_casa = None
+    if not dias_casa:
+        lineas.append(f"🔥 Calefacciones: {c(total_cal)} kWh · {c(total_cal * precio, 2)} €")
+        if error:
+            lineas.append(f"🏠 Toda la casa: Datadis no responde ahora ({error[:80]}).")
+        elif not casa.CREDENCIALES.exists():
+            lineas.append("🏠 Toda la casa: falta datadis.json (alta gratis en datadis.es).")
+        else:
+            lineas.append("🏠 Toda la casa: Datadis aún no tiene datos de este mes.")
+    completos = [k for f, k in cal.items() if f < hoy]
+    if completos:
+        dias_mes = ((inicio + dt.timedelta(days=32)).replace(day=1) - inicio).days
+        prev = sum(completos) / len(completos) * dias_mes
+        lineas.append(f"   Calefacciones a final de mes, a este ritmo: unos {c(prev, 0)} kWh · {c(prev * precio, 0)} €")
+    lineas.append("   (€ solo de energía con impuestos, sin la potencia)")
     return "\n".join(lineas)
 
 

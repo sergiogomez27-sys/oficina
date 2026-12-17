@@ -45,6 +45,7 @@ AYUDA = """Puedo hacer esto:
 • consumo (o consumo 30): kWh y euros de cada día y de cada radiador
 • ajustar: aplica ahora el tiempo y los sensores (lo hago solo cada hora)
 • enchufe apagado / enchufe auto: parar o volver a poner solo el radiador del enchufe de Fede
+• mes: lo gastado este mes, toda la casa y cuánto son las calefacciones
 • parte: el resumen de ayer (te lo mando solo cada mañana)
 • aprendizaje: lo que he aprendido de cada radiador
 • invitar: código para que otra persona use el bot
@@ -172,6 +173,8 @@ def atender(a, chat, texto):
         tw.poner_fuera(config, False)
         tw.ejecutar("ajustar")
         return "Bienvenidos. Vuelve el horario normal.\n\n" + texto_estado()
+    if t in ("mes", "/mes") or "del mes" in t or "este mes" in t:
+        return parte.texto_mes(config)
     if t.startswith("parte") or t == "/parte":
         return parte.texto_parte(config)
     if "aprend" in t:
@@ -255,7 +258,7 @@ def una_sola_vez():
     return s
 
 
-CODIGO = [CARPETA / n for n in ("bot.py", "termoweb.py", "diario.py", "aprende.py", "parte.py")]
+CODIGO = [CARPETA / n for n in ("bot.py", "termoweb.py", "diario.py", "aprende.py", "parte.py", "casa.py")]
 
 
 def version():

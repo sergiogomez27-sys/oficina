@@ -71,6 +71,13 @@ Para activarlo:
 
 Para que la corrección funcione, la tarea se repite **cada hora** (a y 5). `aplicar.py` la crea así y usa `pythonw`, así que no se abre ninguna ventana. Solo envía algo a TermoWeb cuando cambia una temperatura.
 
+## Actualizar (sin copiar zips)
+
+Escribe **actualizar** al bot (o doble clic en `actualizar.py`): descarga de GitHub (`sergiogomez27-sys/oficina`, rama `main`) solo los archivos de `termoweb` que hayan cambiado, comprueba que llegan bien y que los `.py` se pueden leer, guarda lo anterior en `copia_anterior/` y el bot se reinicia solo.
+
+- No toca los archivos con claves ni los datos (no están en GitHub).
+- `config.json` no se sobrescribe: solo se le añaden los ajustes nuevos que no tenga; los tuyos se quedan como están.
+
 ## Consumo del mes (toda la casa y calefacciones)
 
 Escribe **mes** al bot (también va cada mañana dentro del parte): lo gastado este mes por las calefacciones (TermoWeb y enchufe) y, si existe `datadis.json`, el de **toda la casa** con el porcentaje que son las calefacciones, el resto de la casa y una previsión para final de mes.

@@ -26,6 +26,7 @@ from pathlib import Path
 CARPETA = Path(__file__).resolve().parent
 sys.path.insert(0, str(CARPETA))
 
+import actualizar  # noqa: E402
 import aprende  # noqa: E402
 import diario  # noqa: E402
 import parte  # noqa: E402
@@ -48,6 +49,7 @@ AYUDA = """Puedo hacer esto:
 • mes: lo gastado este mes, toda la casa y cuánto son las calefacciones
 • parte: el resumen de ayer (te lo mando solo cada mañana)
 • aprendizaje: lo que he aprendido de cada radiador
+• actualizar: me descargo los últimos cambios de Claude y me reinicio
 • invitar: código para que otra persona use el bot
 • avisos de cambios sí / no: avisarte también de cada cambio de temperatura"""
 
@@ -173,6 +175,11 @@ def atender(a, chat, texto):
         tw.poner_fuera(config, False)
         tw.ejecutar("ajustar")
         return "Bienvenidos. Vuelve el horario normal.\n\n" + texto_estado()
+    if t.startswith("actualiza") or t == "/actualizar":
+        try:
+            return actualizar.actualizar()
+        except Exception as e:
+            return f"No he podido actualizar: {e}\nNo he cambiado nada."
     if t in ("mes", "/mes") or "del mes" in t or "este mes" in t:
         return parte.texto_mes(config)
     if t.startswith("parte") or t == "/parte":
@@ -258,7 +265,7 @@ def una_sola_vez():
     return s
 
 
-CODIGO = [CARPETA / n for n in ("bot.py", "termoweb.py", "diario.py", "aprende.py", "parte.py", "casa.py")]
+CODIGO = [CARPETA / n for n in ("bot.py", "termoweb.py", "diario.py", "aprende.py", "parte.py", "casa.py", "actualizar.py")]
 
 
 def version():

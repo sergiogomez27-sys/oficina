@@ -39,7 +39,7 @@ Os levantáis a las 8:00, os acostáis a las 21:30 y entre semana no hay nadie d
 - **Cuarto bici**: fresco, mejor para entrenar en el rodillo. No baja de 15,5 °C para que no salgan humedades.
 - **Antihielo**: 7 °C en todos.
 
-**Tope:** ningún radiador se programa por encima de **21 °C** (`temperatura_maxima` en `config.json`), sumen lo que sumen el tiempo, los sensores o lo que se pida al bot. Por debajo de 21 °C todo funciona igual.
+**Tope:** ningún radiador se programa por encima de **22 °C** (`temperatura_maxima` en `config.json`), sumen lo que sumen el tiempo, los sensores o lo que se pida al bot. Por debajo de 22 °C todo funciona igual.
 
 ## Ajuste diario según el tiempo
 
@@ -76,7 +76,7 @@ Para que la corrección funcione, la tarea se repite **cada hora** (a y 5). `apl
 Escribe **actualizar** al bot (o doble clic en `actualizar.py`): descarga de GitHub (`sergiogomez27-sys/oficina`, rama `main`) solo los archivos de `termoweb` que hayan cambiado, comprueba que llegan bien y que los `.py` se pueden leer, guarda lo anterior en `copia_anterior/` y el bot se reinicia solo.
 
 - No toca los archivos con claves ni los datos (no están en GitHub).
-- `config.json` no se sobrescribe: solo se le añaden los ajustes nuevos que no tenga; los tuyos se quedan como están.
+- `config.json` no se sobrescribe: solo se le añaden los ajustes nuevos que no tenga; los tuyos se quedan como están. Si hay que cambiar uno que ya tienes (como el tope de 22 °C), va en `cambios_config.json` y se aplica una sola vez.
 
 ## Consumo del mes (toda la casa y calefacciones)
 
@@ -111,7 +111,7 @@ Cada radiador regula con su propia sonda, pegada a él, que marca más que la ha
 
 ## Habitaciones como mucho a 20 °C
 
-`temperatura_maxima_habitacion` (20,0 °C): lo máximo que deben marcar los sensores. La corrección con sensores y el radiador del enchufe nunca buscan más; si una habitación pasa de 20,5 °C, su radiador baja medio grado sin esperar las 2 horas. Es distinto de `temperatura_maxima` (21 °C), que es lo más alto que se programa en un radiador.
+`temperatura_maxima_habitacion` (20,0 °C): lo máximo que deben marcar los sensores. La corrección con sensores y el radiador del enchufe nunca buscan más; si una habitación pasa de 20,5 °C, su radiador baja medio grado sin esperar las 2 horas. Es distinto de `temperatura_maxima` (22 °C), que es lo más alto que se programa en un radiador.
 
 ## Radiador con enchufe SwitchBot (cuarto de Fede)
 
@@ -119,7 +119,7 @@ El cuarto de Fede y Gael tiene, además de su radiador TermoWeb, un **Ecotermi R
 
 - Cada **5 minutos** (lo hace el bot) mira el sensor de la habitación.
 - Solo en las **horas de confort** de esa habitación: si está **0,3 °C por debajo** del confort, enciende el enchufe; al **llegar al confort**, lo apaga. Entre medias lo deja como está y nunca lo vuelve a encender antes de 10 minutos.
-- Fuera de las horas de confort, en modo «fuera», sin sensor o en pausa: **apagado**. Respeta el tope de 21 °C y lo que pidas con «sube/baja».
+- Fuera de las horas de confort, en modo «fuera», sin sensor o en pausa: **apagado**. Respeta los topes (22 °C el radiador, 20 °C la habitación) y lo que pidas con «sube/baja».
 - En el propio radiador está puesto a **18 °C**: su termostato interno corta ahí aunque el enchufe siga encendido. Si con eso no ayuda lo suficiente, súbelo a 21–22 °C.
 - Su gasto se calcula por el tiempo encendido × 950 W (aproximado) y sale en «consumo».
 - En Telegram: «enchufe apagado» lo para; «enchufe auto» lo vuelve a poner en automático.

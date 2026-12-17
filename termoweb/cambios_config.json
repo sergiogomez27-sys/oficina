@@ -1,0 +1,6 @@
+{
+  "_nota": "Cambios de config.json que «actualizar» aplica una sola vez (los ya aplicados se apuntan en cambios_aplicados.json). Sirve para cambiar un ajuste que ya existe en el PC.",
+  "cambios": [
+    { "id": "2026-12-17-tope-22", "clave": "temperatura_maxima", "valor": 22.0, "motivo": "tope de los radiadores de 21 a 22 °C" }
+  ]
+}

@@ -23,3 +23,4 @@ termoweb/temperaturas.csv
 termoweb/datadis.json
 termoweb/casa_cache.json
 termoweb/copia_anterior/
+termoweb/cambios_aplicados.json

@@ -20,6 +20,7 @@ REPO = "sergiogomez27-sys/oficina"
 RAMA = "main"
 RUTA = "termoweb"
 NO_TOCAR = {"config.json"}  # se mezcla, no se sobrescribe
+APLICADOS = CARPETA / "cambios_aplicados.json"
 COPIA = CARPETA / "copia_anterior"
 
 
@@ -44,6 +45,25 @@ def _mezclar_config(nuevo):
     actual.update(faltan)
     (CARPETA / "config.json").write_text(json.dumps(actual, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return [k for k in faltan if not k.startswith("_")]
+
+
+def _cambios_forzados():
+    """Aplica una sola vez los cambios de cambios_config.json. Devuelve los motivos."""
+    try:
+        cambios = json.loads((CARPETA / "cambios_config.json").read_text(encoding="utf-8")).get("cambios", [])
+        hechos = json.loads(APLICADOS.read_text(encoding="utf-8")) if APLICADOS.exists() else []
+    except (FileNotFoundError, ValueError):
+        return []
+    pendientes = [c for c in cambios if c["id"] not in hechos]
+    if not pendientes or not (CARPETA / "config.json").exists():
+        return []
+    config = json.loads((CARPETA / "config.json").read_text(encoding="utf-8"))
+    for c in pendientes:
+        config[c["clave"]] = c["valor"]
+        hechos.append(c["id"])
+    (CARPETA / "config.json").write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    APLICADOS.write_text(json.dumps(hechos, indent=1), encoding="utf-8")
+    return [c.get("motivo") or c["clave"] for c in pendientes]
 
 
 def actualizar():
@@ -77,8 +97,9 @@ def actualizar():
             temporal.write_bytes(datos)
             temporal.replace(CARPETA / nombre)
     añadidos = _mezclar_config(config_nueva) if config_nueva and (CARPETA / "config.json").exists() else []
+    forzados = _cambios_forzados()
 
-    if not nuevos and not añadidos:
+    if not nuevos and not añadidos and not forzados:
         return "Ya está todo al día. No había nada nuevo."
     texto = []
     if nuevos:
@@ -86,6 +107,8 @@ def actualizar():
         texto.append("Lo anterior queda en la carpeta copia_anterior.")
     if añadidos:
         texto.append("Ajustes nuevos en config.json: " + ", ".join(añadidos) + ".")
+    if forzados:
+        texto.append("Cambiado en config.json: " + "; ".join(forzados) + ".")
     if any(n.endswith(".py") for n in nuevos):
         texto.append("Me reinicio en unos segundos con la versión nueva.")
     return "\n".join(texto)

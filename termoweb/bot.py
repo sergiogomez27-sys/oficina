@@ -281,6 +281,11 @@ def main():
     offset = a.get("offset")
     ultima_hora = None
     ultimo_enchufe = 0
+    try:  # cambios de config.json que llegaron con «actualizar» (se aplican una sola vez)
+        for motivo in actualizar._cambios_forzados():
+            tw.registrar(f"config.json cambiado: {motivo}")
+    except Exception:
+        tw.registrar("bot: no se pudieron aplicar los cambios de config.json\n" + traceback.format_exc())
     tw.registrar("bot de Telegram en marcha")
     if a["chats"]:
         enviar(a, "Calefacción en marcha. Escribe «ayuda» para ver lo que puedo hacer.")
